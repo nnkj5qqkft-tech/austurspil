@@ -1,0 +1,167 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ═══════════════ AUSTURSPIL design tokens ═══════════════
+   Source of truth: public/brand/austurspil-logo.webp
+   – near-black & charcoal surfaces
+   – vivid crimson (logo "SPIL", arc, rules)  → primary actions & key highlights only
+   – cold metallic silver (logo "AUSTUR", star, snow, spade) → titles, edges, secondary controls
+   – aurora green → rare atmospheric accent, never for UI state
+   Colors are RGB triplets so Tailwind can apply alpha.
+   Spacing: Tailwind 4px scale. Radii: 2/4/6/8 (sharp). Motion: 120/200/420ms, ease cubic-bezier(.2,.7,.2,1). */
+:root {
+  --ink-950: 5 5 6;
+  --ink-900: 11 11 13;
+  --ink-850: 16 16 19;
+  --ink-800: 23 23 27;
+  --ink-700: 34 34 40;
+  --ink-600: 50 50 58;
+  --line: 255 255 255;
+  --line-strong: 255 255 255;
+  --fg: 236 237 239;
+  --fg-muted: 163 166 173;
+  --fg-faint: 124 127 136;  /* ≥ 4.8:1 on ink-950 */
+
+  --crimson: 227 16 28;       /* #e3101c */
+  --crimson-deep: 112 6 14;   /* #70060e */
+  --steel: 124 133 148;       /* cold blue-grey, replaces all former violet */
+  --steel-deep: 30 34 42;
+  --silver: 218 221 225;      /* #dadde1 */
+  --silver-deep: 138 143 151; /* #8a8f97 */
+  --aurora: 38 214 120;       /* #26d678 */
+  --aurora-deep: 10 84 48;
+
+  --accent: var(--crimson);
+  --accent-ink: 255 255 255;
+  --accent-fg: 255 84 94;     /* highlight text (theme-tinted) */
+  --crimson-fg: 255 84 94;    /* fixed crimson for text — losses, errors, destructive: ≥ 5.5:1 on ink-950 */
+
+  --ok: 38 214 120;
+  --warn: 255 176 64;
+
+  --ease-brand: cubic-bezier(.2, .7, .2, 1);
+  --metal: linear-gradient(180deg, #ffffff 0%, #e4e6e9 38%, #a3a8af 52%, #d9dcdf 72%, #f4f5f6 100%);
+  --metal-edge: linear-gradient(135deg, rgb(255 255 255 / .38), rgb(255 255 255 / .07) 32%, rgb(255 255 255 / .05) 68%, rgb(255 255 255 / .24));
+  color-scheme: dark;
+}
+
+/* Cosmetic themes — unlocked through play. They tint highlights only (progress, HUD accents, active marks).
+   Brand surfaces and crimson primary actions never change. */
+[data-theme='ember']    { --accent: 255 106 26;  --accent-ink: 20 6 0;  --accent-fg: 255 140 80; }
+[data-theme='glacier']  { --accent: 140 205 240; --accent-ink: 2 16 26; --accent-fg: 160 215 245; }
+[data-theme='aurora']   { --accent: 38 214 120;  --accent-ink: 0 22 12; --accent-fg: 90 230 150; }
+[data-theme='royal']    { --accent: 222 186 92;  --accent-ink: 26 18 0; --accent-fg: 232 200 120; }
+[data-theme='nocturne'] { --accent: 226 60 140;  --accent-ink: 255 255 255; --accent-fg: 255 120 180; }
+
+html, body, #root { height: 100%; }
+body {
+  @apply bg-ink-950 text-fg font-sans antialiased;
+  font-size: 15px;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* Atmosphere: the logo's crimson haze low on the page, a faint aurora high right. No smoke behind body copy. */
+.atmosphere {
+  background:
+    radial-gradient(900px 420px at 88% -8%, rgb(var(--aurora) / 0.06), transparent 60%),
+    radial-gradient(1100px 520px at 8% 108%, rgb(var(--crimson) / 0.09), transparent 60%),
+    rgb(var(--ink-950));
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--silver));
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* Panels: charcoal with a fine metallic edge */
+  .panel {
+    @apply rounded-2xl shadow-card;
+    border: 1px solid transparent;
+    background: linear-gradient(rgb(var(--ink-900)), rgb(var(--ink-900))) padding-box, var(--metal-edge) border-box;
+  }
+  .metal-edge {
+    border: 1px solid transparent;
+    background: linear-gradient(rgb(var(--ink-900)), rgb(var(--ink-900))) padding-box, var(--metal-edge) border-box;
+  }
+  /* Angular mountain cut: chamfered top-right and bottom-left corners */
+  .cut {
+    clip-path: polygon(0 0, calc(100% - var(--cut, 14px)) 0, 100% var(--cut, 14px), 100% 100%, var(--cut, 14px) 100%, 0 calc(100% - var(--cut, 14px)));
+  }
+  .cut-sm { --cut: 8px; }
+  .hairline { @apply border-line/[0.08]; }
+  .eyebrow { @apply font-mono text-2xs uppercase tracking-[0.2em] text-fg-faint; }
+  /* Brand title: bold italic uppercase like the wordmark */
+  .title-brand { @apply font-display font-extrabold uppercase italic tracking-[0.01em]; }
+  /* Metallic text — only for large display type, keeps a solid fallback colour */
+  .text-metal {
+    color: rgb(var(--silver));
+    background: var(--metal);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .btn {
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-md px-4 h-11 text-sm font-semibold tracking-wide
+      transition-[background-color,color,border-color,transform,opacity,box-shadow] duration-fast ease-brand
+      active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
+  }
+  /* Primary: crimson, angular */
+  .btn-primary { @apply btn cut cut-sm bg-crimson text-white hover:bg-[rgb(245_30_42)] hover:shadow-crimson; }
+  /* Secondary: silver outline */
+  .btn-ghost { @apply btn border border-silver/20 bg-ink-800/70 text-fg hover:border-silver/45 hover:bg-ink-700; }
+  .btn-silver { @apply btn cut cut-sm bg-silver text-ink-950 hover:bg-white; }
+  .btn-danger { @apply btn border border-crimson/50 bg-crimson/10 text-crimson-fg hover:bg-crimson/20; }
+  .chip {
+    @apply inline-flex h-8 items-center gap-1.5 rounded-md border border-line/10 px-3 text-xs font-semibold text-fg-muted
+      transition-colors duration-fast hover:border-silver/30 hover:text-fg;
+  }
+  .chip[aria-pressed='true'] { @apply border-silver/60 bg-silver/10 text-fg; }
+  .kbd { @apply inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-line/15 bg-ink-800 px-1 font-mono text-[10px] text-fg-muted; }
+  .num { @apply font-mono tabular-nums; }
+  .input {
+    @apply h-11 w-full rounded-md border border-line/10 bg-ink-850 px-3.5 text-sm text-fg placeholder:text-fg-faint
+      transition-colors focus:border-silver/50 focus:outline-none;
+  }
+  /* Crimson rule like the logo's underline, broken in the middle */
+  .rule-crimson {
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgb(var(--crimson)) 18%, rgb(var(--crimson)) 44%, transparent 44%, transparent 56%, rgb(var(--crimson)) 56%, rgb(var(--crimson)) 82%, transparent);
+  }
+}
+
+/* Reduced motion — both OS setting and in-app toggle */
+[data-reduced-motion='true'] *, [data-reduced-motion='true'] *::before, [data-reduced-motion='true'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Brand range slider: charcoal track, crimson fill thumb, silver ring */
+input[type='range'].range-brand { -webkit-appearance: none; appearance: none; background: transparent; }
+input[type='range'].range-brand::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgb(var(--ink-600)); }
+input[type='range'].range-brand::-moz-range-track { height: 4px; border-radius: 2px; background: rgb(var(--ink-600)); }
+input[type='range'].range-brand::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff7a7e, rgb(var(--crimson)) 55%, #6e050c); border: 2px solid rgb(var(--silver)); cursor: grab; }
+input[type='range'].range-brand::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: rgb(var(--crimson)); border: 2px solid rgb(var(--silver)); cursor: grab; }
+input[type='range'].range-brand:focus-visible { outline: none; }
+input[type='range'].range-brand:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgb(var(--ink-950)), 0 0 0 5px rgb(var(--silver)); }
+input[type='range'].range-brand:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px rgb(var(--ink-950)), 0 0 0 5px rgb(var(--silver)); }
+
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
+/* SVG stroke draw-in (use with pathLength="1") */
+@keyframes draw-in { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.draw-in { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw-in .9s cubic-bezier(.2,.7,.2,1) forwards; }
+
+@keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+.skeleton {
+  background: linear-gradient(90deg, rgb(var(--ink-800)) 0%, rgb(var(--ink-700)) 50%, rgb(var(--ink-800)) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
