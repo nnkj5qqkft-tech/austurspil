@@ -1,4 +1,4 @@
-export type GameId = 'red-baron' | 'blackjack' | 'reaction' | 'probability' | 'memory' | 'plinko' | 'ride-the-bus';
+export type GameId = 'red-baron' | 'blackjack' | 'reaction' | 'probability' | 'memory' | 'plinko' | 'ride-the-bus' | 'holdem';
 
 export type ThemeId = 'onyx' | 'ember' | 'glacier' | 'aurora' | 'royal' | 'nocturne';
 
@@ -11,8 +11,23 @@ export interface Records {
   probability: { totalSpins: number; experiments: number };
   plinko: { bestChallenge: number | null; challenges: number; drops: number; topPocketHits: number };
   /** reached[i]: runs that ended on round i+1 (0–3 = lost there), reached[4] = completed rides */
+  holdem: HoldemRecords;
   rideTheBus: { runs: number; completed: number; currentStreak: number; bestStreak: number; reached: [number, number, number, number, number] };
   memory: Record<MemoryDifficulty, { bestMoves: number | null; bestTimeMs: number | null; completed: number }>;
+}
+
+/** Accuracy tally for one quiz type. */
+export interface Accuracy { correct: number; total: number; streak: number; best: number }
+export interface HoldemRound { mode: 'practice' | 'challenge' | 'academy' | 'showdown'; ok: boolean | null; text: string; at: number }
+export interface HoldemRecords {
+  practice: Accuracy;
+  challenge: Accuracy;
+  /** academy[level 0–2] */
+  academy: [Accuracy, Accuracy, Accuracy];
+  showdown: Accuracy & { played: number };
+  /** Learn-mode categories the player has opened (0–9) */
+  explored: number[];
+  recent: HoldemRound[];
 }
 
 export interface HistoryEntry {
@@ -42,6 +57,8 @@ export interface Settings {
   sound: boolean;
   volume: number; // 0..1
   reducedMotion: 'system' | 'on' | 'off';
+  holdemLang: 'is' | 'en';
+  holdemSpeed: 'slow' | 'normal' | 'fast' | 'instant';
 }
 
 export interface SaveData {

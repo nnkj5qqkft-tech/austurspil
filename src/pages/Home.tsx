@@ -25,7 +25,7 @@ function Hero() {
         <h1 id="hero-title" className="sr-only">Austurspil</h1>
         <LogoImage eager className="w-[min(640px,100%)]" />
         <p className="-mt-2 max-w-md text-[15px] leading-relaxed text-fg-muted sm:-mt-4 sm:text-base">
-          Five original games from the east. Free to play, nothing at stake — just your best run, {profile.name}.
+          Original games from the east. Free to play, nothing at stake — just your best run, {profile.name}.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link to={gamePath('red-baron')} className="btn-primary h-12 px-6">Fly Red Baron <IconArrowRight size={18} /></Link>

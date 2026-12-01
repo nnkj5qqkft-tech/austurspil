@@ -19,6 +19,7 @@ const ProbabilityLab = lazy(() => import('./games/probability/ProbabilityLab'));
 const Memory = lazy(() => import('./games/memory/Memory'));
 const Plinko = lazy(() => import('./games/plinko/Plinko'));
 const RideTheBus = lazy(() => import('./games/ridethebus/RideTheBus'));
+const Holdem = lazy(() => import('./games/holdem/Holdem'));
 
 function Loading() {
   return (
@@ -56,6 +57,7 @@ export default function App() {
               <Route path="/play/memory" element={<Memory />} />
               <Route path="/play/plinko" element={<Plinko />} />
               <Route path="/play/ride-the-bus" element={<RideTheBus />} />
+              <Route path="/play/holdem" element={<Holdem />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

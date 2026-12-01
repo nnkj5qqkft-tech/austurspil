@@ -38,6 +38,8 @@ export const GlyphPlinko = (p: P) => (<svg {...base(p)}><circle cx="12" cy="4.5"
 
 export const GlyphBus = (p: P) => (<svg {...base(p)}><rect x="2.5" y="7" width="4.4" height="10" rx="1" /><rect x="7.4" y="7" width="4.4" height="10" rx="1" /><rect x="12.3" y="7" width="4.4" height="10" rx="1" /><rect x="17.2" y="7" width="4.4" height="10" rx="1" /><path d="M4.7 20.5h14.6" /></svg>);
 
+export const GlyphHoldem = (p: P) => (<svg {...base(p)}><rect x="3" y="5" width="9" height="13" rx="1.5" transform="rotate(-10 7.5 11.5)" /><rect x="11" y="5" width="9" height="13" rx="1.5" transform="rotate(8 15.5 11.5)" /><path d="M15.6 9.2c1.6 1.4 2.5 2.2 2.5 3.1 0 .7-.6 1.2-1.2 1.2-.5 0-.9-.3-1.1-.6.1.6.3 1 .7 1.4h-1.8c.4-.4.6-.8.7-1.4-.2.3-.6.6-1.1.6-.7 0-1.2-.5-1.2-1.2 0-.9.9-1.7 2.5-3.1z" fill="currentColor" stroke="none" /></svg>);
+
 export const GAME_GLYPHS = {
   'red-baron': GlyphBaron,
   blackjack: GlyphCards,
@@ -46,4 +48,5 @@ export const GAME_GLYPHS = {
   memory: GlyphMemory,
   plinko: GlyphPlinko,
   'ride-the-bus': GlyphBus,
+  holdem: GlyphHoldem,
 } as const;

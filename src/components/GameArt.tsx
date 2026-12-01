@@ -382,6 +382,34 @@ function RideTheBusArt({ id }: { id: string }) {
   );
 }
 
+function HoldemArt({ id }: { id: string }) {
+  const board = [{ r: 'A', s: 'S' }, { r: 'K', s: 'S' }, { r: 'Q', s: 'S' }, { r: 'J', s: 'S' }, { r: '10', s: 'S' }] as const;
+  return (
+    <>
+      <defs>
+        <radialGradient id={`${id}felt`} cx=".5" cy=".5" r=".6">
+          <stop offset="0" stopColor="#25262c" />
+          <stop offset="1" stopColor="#0c0c0f" />
+        </radialGradient>
+      </defs>
+      <rect width="800" height="400" fill={C.night0} />
+      <Range y={330} fill="#111116" snow seed={6} amp={0.9} />
+      <ellipse cx="400" cy="215" rx="360" ry="150" fill="#1c1d22" stroke={C.silver} strokeOpacity=".45" strokeWidth="3" />
+      <ellipse cx="400" cy="215" rx="340" ry="132" fill={`url(#${id}felt)`} stroke={C.crimson} strokeOpacity=".75" strokeWidth="2" />
+      <path d="M220 270 A190 120 0 0 1 580 270" fill="none" stroke={C.crimson} strokeOpacity=".25" strokeWidth="2" />
+      {board.map((c, i) => (
+        <g key={i} transform={`translate(${222 + i * 74} 160)`}>
+          <rect width="62" height="88" rx="5" fill="#f3f4f5" stroke={i < 5 ? C.silver : 'none'} strokeWidth={2} />
+          <text x="7" y="22" fontFamily="'Exo 2', sans-serif" fontStyle="italic" fontWeight="800" fontSize="18" fill="#111216">{c.r}</text>
+          <SuitPath suit={c.s} x={20} y={38} s={1.1} fill="#111216" />
+        </g>
+      ))}
+      <rect x="216" y="154" width="368" height="100" rx="8" fill="none" stroke={C.crimson} strokeWidth="2" strokeDasharray="5 5" opacity=".8" />
+      <text x="400" y="290" textAnchor="middle" fontFamily="'Exo 2', sans-serif" fontStyle="italic" fontWeight="800" fontSize="16" letterSpacing="3" fill={C.silver} fillOpacity=".8">KONUNGLEG LITARÖÐ</text>
+    </>
+  );
+}
+
 const ART: Record<GameId, (p: { id: string }) => JSX.Element> = {
   'red-baron': RedBaronArt,
   blackjack: BlackjackArt,
@@ -390,6 +418,7 @@ const ART: Record<GameId, (p: { id: string }) => JSX.Element> = {
   memory: MemoryArt,
   plinko: PlinkoArt,
   'ride-the-bus': RideTheBusArt,
+  holdem: HoldemArt,
 };
 
 export function GameArt({ game, className }: { game: GameId; className?: string }) {

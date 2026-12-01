@@ -60,6 +60,22 @@ export const GAMES: GameMeta[] = [
     bestLabel: (r) => (r.blackjack.wins + r.blackjack.losses + r.blackjack.ties > 0 ? `${r.blackjack.wins}W · ${r.blackjack.losses}L · ${r.blackjack.ties}T` : null),
   },
   {
+    id: 'holdem',
+    name: 'Texas Hold’em',
+    short: 'Hold’em',
+    tagline: 'Read the board. Name the winner.',
+    description: 'Learn poker hands the free way: practise naming your best hand street by street, call who wins, study the rankings, and run multi-player showdowns. In Icelandic or English.',
+    category: 'cards',
+    keywords: ['poker', 'holdem', 'hold em', 'texas', 'hands', 'flush', 'straight', 'learn', 'póker'],
+    session: '2–10 min',
+    bestLabel: (r) => {
+      const h = r.holdem;
+      const t = h.practice.total + h.challenge.total + h.showdown.total + h.academy.reduce((s, a) => s + a.total, 0);
+      const c = h.practice.correct + h.challenge.correct + h.showdown.correct + h.academy.reduce((s, a) => s + a.correct, 0);
+      return t > 0 ? `${Math.round((c / t) * 100)}% accuracy · ${t} answers` : null;
+    },
+  },
+  {
     id: 'ride-the-bus',
     name: 'Ride the Bus',
     short: 'The Bus',

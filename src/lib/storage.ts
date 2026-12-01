@@ -9,7 +9,8 @@ export interface KV {
 
 export const STORAGE_KEY = 'onyx.save.v1';
 
-export const defaultSettings = (): Settings => ({ sound: true, volume: 0.6, reducedMotion: 'system' });
+export const defaultSettings = (): Settings => ({ sound: true, volume: 0.6, reducedMotion: 'system', holdemLang: 'is', holdemSpeed: 'normal' });
+const acc = () => ({ correct: 0, total: 0, streak: 0, best: 0 });
 
 export const emptyRecords = (): Records => ({
   redBaron: { bestDistance: 0, bestStars: 0, flights: 0, totalCheckpoints: 0 },
@@ -17,6 +18,7 @@ export const emptyRecords = (): Records => ({
   reaction: { best: null, bestAverage: null, attempts: 0 },
   probability: { totalSpins: 0, experiments: 0 },
   plinko: { bestChallenge: null, challenges: 0, drops: 0, topPocketHits: 0 },
+  holdem: { practice: acc(), challenge: acc(), academy: [acc(), acc(), acc()], showdown: { ...acc(), played: 0 }, explored: [], recent: [] },
   rideTheBus: { runs: 0, completed: 0, currentStreak: 0, bestStreak: 0, reached: [0, 0, 0, 0, 0] },
   memory: {
     easy: { bestMoves: null, bestTimeMs: null, completed: 0 },
@@ -105,6 +107,8 @@ export function parseSave(json: string | null): LoadResult {
     settings.volume = Math.min(1, Math.max(0, Number(settings.volume) || 0));
     if (!['system', 'on', 'off'].includes(settings.reducedMotion)) settings.reducedMotion = 'system';
     settings.sound = Boolean(settings.sound);
+    if (!['is', 'en'].includes(settings.holdemLang)) settings.holdemLang = 'is';
+    if (!['slow', 'normal', 'fast', 'instant'].includes(settings.holdemSpeed)) settings.holdemSpeed = 'normal';
     if (profiles.length === 0) {
       const d = defaultSave();
       return { data: { ...d, settings }, status: 'loaded' };

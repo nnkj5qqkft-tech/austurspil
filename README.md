@@ -10,7 +10,7 @@ Requires Node 18+ (this machine has Node 22 at `~/.local/node/bin`).
 export PATH="$HOME/.local/node/bin:$PATH"   # only if node isn't on your PATH
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 82 unit tests (game rules, physics, persistence, unlocks)
+npm test           # 125 unit tests (game rules, physics, persistence, unlocks)
 npm run typecheck
 npm run build && npm run preview
 ```
@@ -32,6 +32,7 @@ The source lives on `main` (`git push`), and GitHub Pages serves the `gh-pages` 
 |---|---|
 | **Red Baron** (flagship) | Canvas side-scroller. Hold Space/↑/touch to climb, release to glide, ↓ to dive. Fly between beacon gates to refuel, collect stars, avoid storm cells and the treeline. Four phases (Calm Air → Cloud Bank → Crosswinds → Storm Front) add drifting storms, moving gates and up/downdrafts. Parallax twilight that darkens as you fly, pause (P/Esc, auto-pause on tab blur), restart (R), distance record, flight summary. |
 | **Plinko** | Canvas peg board (12 rows, 13 pockets, 5–100 points). Aim with the slider, ←/→ (Shift for big steps) or by dragging on the board, then drop with the button or Space/Enter. Custom fixed-timestep physics, so the ball you see decides the score. 10-ball challenge with a saved personal best, plus free play. |
+| **Texas Hold’em** | A poker hand-learning game in Icelandic (default) or English. **Practice Table:** name your best hand at each street. **Hand Challenge:** who wins, or is it a split (easy/medium/hard)? **Poker Academy:** three levels (learn the rankings with examples, recognise hands, compare hands with kickers). **Showdown:** 2–6 players; predict the winner before the river. Includes a ranking reference, highlighted winning cards, accuracy, streaks, round history, and an animation-speed setting. No chips or betting. |
 | **Ride the Bus** | Four calls in a row from a fresh shuffled 52-card deck (no replacement): Red/Black → Higher/Lower → Inside/Outside → Suit. Ace is high, and an equal rank loses rounds 2 and 3. Flip reveals, a custom silver-A card back, a count of how many unseen cards make each option correct, a victory sequence, and stats (rides completed, completion streak, rounds reached). Keys R/B, H/L or ↑/↓, I/O, H/D/S/C or 1–4, N new ride. |
 | **Blackjack** | One shuffled 52-card deck (crypto RNG, reshuffle under 15 cards), custom SVG cards, animated deal and hole-card flip, dealer stands on all 17s, soft-hand display, turn indicator, record + round history, accessible rules dialog. Keys: H / S / D. |
 | **Reaction** | Random 1.2–4.2 s delay, false-start + anticipation (<80 ms) detection, frame-accurate signal time, 5-shot series with average, personal bests. |
@@ -80,6 +81,12 @@ src/
 Design tokens are CSS variables in `src/index.css` (RGB triplets → Tailwind colours); themes override only accent/atmosphere variables.
 
 ## Not finished / known limitations
+- **Texas Hold’em:**
+  - Icelandic text should be checked by a native speaker. Poker terms (litaröð, ferna, þrenna, hliðarspil…) and rank names are used in simple forms to avoid grammatical-case errors.
+  - Card faces use English indices (A K Q J) in both languages.
+  - It's a learning game with no betting rounds: there are no opponents' decisions, folding or pot odds.
+  - The Showdown deals every hand face-up so you can study them.
+  - Round history covers this game only: the last 25 rounds, stored in your player's records.
 - **Ride the Bus rule choices** (inspired by the pacing of Ride the Bus in Schedule I, not checked against that game's exact rules):
   - Round 3 compares *ranks*. A card matching either of the first two ranks loses, even if the suit differs.
   - When the first two cards are adjacent ranks, nothing is inside; the hint and the counts say so before you choose.
