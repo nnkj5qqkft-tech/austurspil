@@ -8,13 +8,14 @@ import { Check, X } from "lucide-react";
 import { api, errMsg, useMe } from "@/lib/client";
 import { LIBRARY_STATUSES, type GameCard, type Ref } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { GameSearchBox, SignInPrompt } from "@/components/game-dialogs";
+import { GameSearchBox } from "@/components/game-dialogs";
+import { RawgKeyForm } from "@/components/rawg-key";
 import { Button, ErrorState, Field, Input, Progress, Select, Spinner, Textarea } from "@/components/ui";
 import { toast } from "sonner";
 
 type PlatformOpt = { key: string; label: string; ids: number[]; available: boolean; note?: string };
 
-const STEPS = ["Platforms", "Genres", "Favorite games", "Your library", "Profile & privacy"];
+const STEPS = ["Game data", "Platforms", "Genres", "Favorite games", "Your library", "Your profile"];
 
 export default function Onboarding() {
   const { me } = useMe();
@@ -25,33 +26,30 @@ export default function Onboarding() {
   const [genres, setGenres] = React.useState<number[]>([]);
   const [favorites, setFavorites] = React.useState<GameCard[]>([]);
   const [library, setLibrary] = React.useState<{ game: GameCard; status: string }[]>([]);
-  const [profile, setProfile] = React.useState({ displayName: "", bio: "", profileVisibility: "public", libraryVisibility: "public", activityVisibility: "friends" });
+  const [profile, setProfile] = React.useState({ displayName: "", bio: "" });
   const [busy, setBusy] = React.useState(false);
-  const filters = useQuery({ queryKey: ["filters"], queryFn: () => api<{ platforms: PlatformOpt[]; genres: Ref[] }>("/catalog/filters"), staleTime: 3600_000, enabled: Boolean(me) });
+  const filters = useQuery({ queryKey: ["filters"], queryFn: () => api<{ platforms: PlatformOpt[]; genres: Ref[] }>("/catalog/filters"), staleTime: 3600_000, enabled: Boolean(me) && step > 0 });
 
   React.useEffect(() => {
     if (me) setProfile((p) => ({ ...p, displayName: p.displayName || me.displayName }));
   }, [me]);
 
-  if (!me) return <SignInPrompt title="Sign in to set up your account" />;
+  if (!me) return <CreateProfile />;
 
   const saveStep = async () => {
     setBusy(true);
     try {
-      if (step === 0 && platforms.length) {
+      if (step === 1 && platforms.length) {
         const ids = (filters.data?.platforms ?? []).filter((p) => platforms.includes(p.key)).flatMap((p) => p.ids);
         await api("/me/prefs", { method: "PATCH", body: { preferredPlatforms: ids.slice(0, 30) } });
       }
-      if (step === 1 && genres.length) await api("/me/prefs", { method: "PATCH", body: { favoriteGenres: genres } });
-      if (step === 2 && favorites.length) {
+      if (step === 2 && genres.length) await api("/me/prefs", { method: "PATCH", body: { favoriteGenres: genres } });
+      if (step === 3 && favorites.length) {
         await api("/me/profile", { method: "PATCH", body: { favoriteGameIds: favorites.map((g) => g.id) } });
         for (const g of favorites) await api(`/me/library/${g.id}`, { method: "PUT", body: { status: "completed", isFavorite: true } }).catch(() => {});
       }
-      if (step === 3) for (const l of library) await api(`/me/library/${l.game.id}`, { method: "PUT", body: { status: l.status } });
-      if (step === 4) {
-        await api("/me/profile", { method: "PATCH", body: { displayName: profile.displayName, bio: profile.bio } });
-        await api("/me/prefs", { method: "PATCH", body: { profileVisibility: profile.profileVisibility, libraryVisibility: profile.libraryVisibility, activityVisibility: profile.activityVisibility } });
-      }
+      if (step === 4) for (const l of library) await api(`/me/library/${l.game.id}`, { method: "PUT", body: { status: l.status } });
+      if (step === 5) await api("/me/profile", { method: "PATCH", body: { displayName: profile.displayName, bio: profile.bio } });
       next();
     } catch (e) {
       toast.error(errMsg(e));
@@ -71,13 +69,20 @@ export default function Onboarding() {
   return (
     <div className="mx-auto mt-6 max-w-2xl">
       <div className="mb-2 flex items-center justify-between text-xs text-subtle">
-        <span className="font-medium uppercase tracking-wider text-accent">Step {step + 2} of 6 · {STEPS[step]}</span>
+        <span className="font-medium uppercase tracking-wider text-accent">Step {step + 2} of {STEPS.length + 1} · {STEPS[step]}</span>
         <button onClick={next} className="hover:text-fg">{step === STEPS.length - 1 ? "Skip and finish" : "Skip this step"}</button>
       </div>
-      <Progress value={((step + 2) / 6) * 100} />
+      <Progress value={((step + 2) / (STEPS.length + 1)) * 100} />
       <AnimatePresence mode="wait">
         <motion.div key={step} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.18 }} className="mt-8">
           {step === 0 && (
+            <>
+              <h1 className="text-2xl font-semibold tracking-tight">Connect game data</h1>
+              <p className="mt-1 text-sm text-muted">Games, artwork and release dates come from RAWG. It takes a minute to get a free key.</p>
+              <div className="mt-6 rounded-2xl border border-line bg-bg-2/80 p-5"><RawgKeyForm onSaved={() => setStep(1)} /></div>
+            </>
+          )}
+          {step === 1 && (
             <>
               <h1 className="text-2xl font-semibold tracking-tight">Where do you play?</h1>
               <p className="mt-1 text-sm text-muted">We&apos;ll prioritize games on these platforms.</p>
@@ -92,7 +97,7 @@ export default function Onboarding() {
               </div>
             </>
           )}
-          {step === 1 && (
+          {step === 2 && (
             <>
               <h1 className="text-2xl font-semibold tracking-tight">What do you like to play?</h1>
               <p className="mt-1 text-sm text-muted">Pick as many genres as you like.</p>
@@ -107,7 +112,7 @@ export default function Onboarding() {
               </div>
             </>
           )}
-          {step === 2 && (
+          {step === 3 && (
             <>
               <h1 className="text-2xl font-semibold tracking-tight">Your all-time favorites</h1>
               <p className="mt-1 text-sm text-muted">Choose up to 10. They&apos;ll appear on your profile and be marked completed in your library.</p>
@@ -117,7 +122,7 @@ export default function Onboarding() {
               </div>
             </>
           )}
-          {step === 3 && (
+          {step === 4 && (
             <>
               <h1 className="text-2xl font-semibold tracking-tight">Add games to your library</h1>
               <p className="mt-1 text-sm text-muted">What are you playing, what have you finished, what&apos;s next?</p>
@@ -137,10 +142,10 @@ export default function Onboarding() {
               </div>
             </>
           )}
-          {step === 4 && (
+          {step === 5 && (
             <>
               <h1 className="text-2xl font-semibold tracking-tight">Make it yours</h1>
-              <p className="mt-1 text-sm text-muted">You can change any of this later in Settings.</p>
+              <p className="mt-1 text-sm text-muted">You can change this later in Settings.</p>
               <div className="mt-6 space-y-4">
                 <Field label="Display name">
                   <Input maxLength={40} value={profile.displayName} onChange={(e) => setProfile({ ...profile, displayName: e.target.value })} />
@@ -148,17 +153,6 @@ export default function Onboarding() {
                 <Field label="Bio">
                   <Textarea rows={3} maxLength={600} value={profile.bio} onChange={(e) => setProfile({ ...profile, bio: e.target.value })} placeholder="What kind of player are you?" />
                 </Field>
-                <div className="grid gap-4 sm:grid-cols-3">
-                  {(["profileVisibility", "libraryVisibility", "activityVisibility"] as const).map((k) => (
-                    <Field key={k} label={{ profileVisibility: "Profile", libraryVisibility: "Library", activityVisibility: "Activity" }[k]}>
-                      <Select value={profile[k]} onChange={(e) => setProfile({ ...profile, [k]: e.target.value })}>
-                        <option value="public">Public</option>
-                        <option value="friends">Friends only</option>
-                        <option value="private">Only me</option>
-                      </Select>
-                    </Field>
-                  ))}
-                </div>
               </div>
             </>
           )}
@@ -191,6 +185,37 @@ function Chosen({ items, onRemove }: { items: { key: number; label: string }[]; 
           <button aria-label={`Remove ${i.label}`} onClick={() => onRemove(i.key)} className="grid size-5 place-items-center rounded-full hover:bg-accent/30"><X className="size-3" /></button>
         </span>
       ))}
+    </div>
+  );
+}
+
+function CreateProfile() {
+  const qc = useQueryClient();
+  const [username, setUsername] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const ok = /^[a-zA-Z0-9_]{3,20}$/.test(username);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api("/auth/setup", { body: { username } });
+      await qc.invalidateQueries();
+    } catch (err) {
+      toast.error(errMsg(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mx-auto mt-10 max-w-sm">
+      <div className="text-xs font-medium uppercase tracking-wider text-accent">Step 1 of {STEPS.length + 1}</div>
+      <h1 className="mt-1 text-2xl font-semibold tracking-tight">Welcome to Krillion</h1>
+      <p className="mt-1 text-sm text-muted">Track every game you play. No account or password — your profile and library are saved in this browser.</p>
+      <form onSubmit={submit} className="mt-8 space-y-4 rounded-2xl border border-line bg-bg-2/80 p-6 backdrop-blur">
+        <Field label="Pick a username" htmlFor="username" hint="3–20 letters, numbers or underscores." error={username && !ok ? "Use 3–20 letters, numbers or underscores." : null}>
+          <Input id="username" autoFocus autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />
+        </Field>
+        <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={!ok}>Start</Button>
+      </form>
     </div>
   );
 }

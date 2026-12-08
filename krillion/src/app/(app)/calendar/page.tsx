@@ -61,7 +61,7 @@ export default function CalendarPage() {
   const title = view === "month" ? formatDate(iso(from), { month: "long", year: "numeric" }) : `${formatDate(iso(from), { month: "short", day: "numeric" })} – ${formatDate(iso(to), { month: "short", day: "numeric", year: "numeric" })}`;
 
   const Mini = ({ g }: { g: Release }) => (
-    <Link href={`/games/${g.slug}`} className={cn("group flex items-center gap-1.5 truncate rounded px-1 py-0.5 text-[11px] hover:bg-card-hover", g.wishlisted ? "text-accent" : "text-muted hover:text-fg")} title={g.name}>
+    <Link href={`/game?slug=${g.slug}`} className={cn("group flex items-center gap-1.5 truncate rounded px-1 py-0.5 text-[11px] hover:bg-card-hover", g.wishlisted ? "text-accent" : "text-muted hover:text-fg")} title={g.name}>
       {g.wishlisted && <Heart className="size-2.5 shrink-0 fill-current" />}
       <span className="truncate">{g.name}</span>
     </Link>
@@ -124,12 +124,12 @@ export default function CalendarPage() {
               <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {list.map((g) => (
                   <li key={g.id} className="flex items-center gap-3 rounded-xl border border-line bg-card p-2">
-                    <Link href={`/games/${g.slug}`} className="shrink-0">
+                    <Link href={`/game?slug=${g.slug}`} className="shrink-0">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {g.image ? <img src={g.image} alt="" className="h-12 w-20 rounded-md object-cover" loading="lazy" /> : <span className="block h-12 w-20 rounded-md bg-bg-2" />}
                     </Link>
                     <div className="min-w-0 flex-1">
-                      <Link href={`/games/${g.slug}`} className="block truncate text-[13px] font-medium hover:text-accent">{g.name}</Link>
+                      <Link href={`/game?slug=${g.slug}`} className="block truncate text-[13px] font-medium hover:text-accent">{g.name}</Link>
                       <div className="flex items-center gap-1.5 text-[11px] text-subtle"><span className="truncate">{g.genres.slice(0, 2).map((x) => x.name).join(", ") || "—"}</span><PrecisionBadge p={g.precision} /></div>
                     </div>
                     {me && (g.wishlisted ? (
@@ -150,7 +150,7 @@ export default function CalendarPage() {
         <section className="mt-10">
           <h2 className="mb-3 text-[15px] font-semibold">Wishlisted, date not announced</h2>
           <ul className="flex flex-wrap gap-2">
-            {q.data.unannounced.map((g) => <li key={g.id}><Link href={`/games/${g.slug}`} className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1.5 text-[13px] hover:border-subtle/50">{g.name} <Badge tone="warning">TBA</Badge></Link></li>)}
+            {q.data.unannounced.map((g) => <li key={g.id}><Link href={`/game?slug=${g.slug}`} className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1.5 text-[13px] hover:border-subtle/50">{g.name} <Badge tone="warning">TBA</Badge></Link></li>)}
           </ul>
         </section>
       ) : null}

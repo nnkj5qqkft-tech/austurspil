@@ -18,7 +18,7 @@ interface Results {
   genres: { slug: string; name: string }[];
   users: { username: string; displayName: string }[];
   collections: { id: number; title: string; username: string }[];
-  reviews: { id: number; excerpt: string; hasSpoilers: boolean; gameName: string; username: string }[];
+  reviews: { id: number; excerpt: string; hasSpoilers: boolean; gameName: string; gameSlug: string; username: string }[];
 }
 
 /** Highlights the matched part of `text` (case-insensitive). */
@@ -46,8 +46,6 @@ const PAGES = [
   ["Collections", "/collections"],
   ["Recommendations", "/recommendations"],
   ["Compare games", "/compare"],
-  ["Gaming news", "/news"],
-  ["Activity feed", "/activity"],
   ["Settings", "/settings"],
 ] as const;
 
@@ -128,7 +126,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               {r?.games.length ? (
                 <Command.Group heading="Games">
                   {r.games.map((g) => (
-                    <Command.Item key={g.id} value={"game " + g.slug} onSelect={() => go(`/games/${g.slug}`)} className={itemCls}>
+                    <Command.Item key={g.id} value={"game " + g.slug} onSelect={() => go(`/game?slug=${g.slug}`)} className={itemCls}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {g.image ? <img src={g.image} alt="" className="h-8 w-14 rounded object-cover" loading="lazy" /> : <Gamepad2 className="size-4 text-subtle" />}
                       <span className="flex-1 truncate"><Highlight text={g.name} term={debounced} /></span>
@@ -176,19 +174,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                   ))}
                 </Command.Group>
               ) : null}
-              {r?.users.length ? (
-                <Command.Group heading="People">
-                  {r.users.map((u) => (
-                    <Command.Item key={u.username} value={"user " + u.username} onSelect={() => go(`/u/${u.username}`)} className={itemCls}>
-                      <User className="size-4 text-subtle" /> <Highlight text={u.displayName} term={debounced} /> <span className="text-xs text-subtle">@<Highlight text={u.username} term={debounced} /></span>
-                    </Command.Item>
-                  ))}
-                </Command.Group>
-              ) : null}
               {r?.collections.length ? (
                 <Command.Group heading="Collections">
                   {r.collections.map((c) => (
-                    <Command.Item key={c.id} value={"col " + c.id} onSelect={() => go(`/collections/${c.id}`)} className={itemCls}>
+                    <Command.Item key={c.id} value={"col " + c.id} onSelect={() => go(`/collection?id=${c.id}`)} className={itemCls}>
                       <FolderHeart className="size-4 text-subtle" /> <span className="flex-1 truncate"><Highlight text={c.title} term={debounced} /></span>
                       <span className="text-xs text-subtle">by {c.username}</span>
                     </Command.Item>
@@ -198,7 +187,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               {r?.reviews.length ? (
                 <Command.Group heading="Reviews">
                   {r.reviews.map((c) => (
-                    <Command.Item key={c.id} value={"rev " + c.id} onSelect={() => go(`/reviews/${c.id}`)} className={itemCls}>
+                    <Command.Item key={c.id} value={"rev " + c.id} onSelect={() => go(`/game?slug=${c.gameSlug}&tab=reviews`)} className={itemCls}>
                       <PenSquare className="size-4 shrink-0 text-subtle" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">{c.gameName} <span className="text-xs text-subtle">· {c.username}</span></span>

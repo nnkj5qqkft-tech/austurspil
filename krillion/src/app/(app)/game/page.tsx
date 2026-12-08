@@ -2,24 +2,23 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Bar, BarChart, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 import {
-  Bell, BellOff, ChevronLeft, ChevronRight, ChevronDown, ExternalLink, FolderPlus, Gamepad2, Heart, ImageOff, Library, MessagesSquare,
-  PenSquare, Play, Scale, Share2, Shield, Star, Timer, Users, X,
+  Bell, BellOff, ChevronLeft, ChevronRight, ChevronDown, ExternalLink, FolderPlus, Gamepad2, Heart, ImageOff, Library,
+  PenSquare, Play, Scale, Share2, Star, Timer, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, LIBRARY_KEYS, useAction, useGameActions, useMe } from "@/lib/client";
 import { LIBRARY_STATUSES, statusLabel, type GameCard, type LibraryEntry, type Ref } from "@/lib/types";
-import { cn, daysUntil, fmtRating, formatDate, timeAgo } from "@/lib/utils";
+import { cn, daysUntil, fmtRating, formatDate, withBase } from "@/lib/utils";
 import { useGameDialogs } from "@/components/game-dialogs";
-import { GameRow, Score } from "@/components/games";
+import { GameRow } from "@/components/games";
 import { usePrefs } from "@/components/providers";
 import { ReviewEditor, type MyReview } from "@/components/review-editor";
 import { ReviewCard, type ReviewRow } from "@/components/social";
 import {
-  Badge, Button, Card, Dialog, EmptyState, ErrorState, Field, Input, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Select, Skeleton, Spinner, Switch, Tabs, Textarea, Tip,
+  Badge, Button, Card, Dialog, EmptyState, ErrorState, LinkButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Skeleton, Tabs, Tip,
 } from "@/components/ui";
 
 interface Detail extends GameCard {
@@ -47,16 +46,16 @@ interface Viewer {
   notifyRelease: boolean;
 }
 
-type Tab = "overview" | "media" | "reviews" | "details" | "related" | "discussions";
+type Tab = "overview" | "media" | "reviews" | "details" | "related";
 
-export default function GamePage() {
-  const { slug } = useParams<{ slug: string }>();
+function GamePage() {
   const sp = useSearchParams();
+  const slug = sp.get("slug") ?? "";
   const router = useRouter();
-  const path = usePathname();
   const tab = (sp.get("tab") as Tab) || "overview";
-  const setTab = (t: Tab) => router.replace(`${path}${t === "overview" ? "" : `?tab=${t}`}`, { scroll: false });
-  const q = useQuery({ queryKey: ["game", slug], queryFn: () => api<{ game: Detail; viewer: Viewer | null }>(`/games/${slug}`) });
+  const setTab = (t: Tab) => router.replace(`/game?slug=${encodeURIComponent(slug)}${t === "overview" ? "" : `&tab=${t}`}`, { scroll: false });
+  const q = useQuery({ queryKey: ["game", slug], queryFn: () => api<{ game: Detail; viewer: Viewer | null }>(`/games/${encodeURIComponent(slug)}`), enabled: Boolean(slug) });
+  if (!slug) return <div className="mx-auto max-w-3xl py-10"><EmptyState icon={Gamepad2} title="No game selected" action={<LinkButton href="/discover" variant="primary">Discover games</LinkButton>} /></div>;
 
   if (q.isLoading) return <GameSkeleton />;
   if (q.error) return <div className="mx-auto max-w-3xl py-10"><ErrorState error={q.error} retry={() => q.refetch()} /></div>;
@@ -84,10 +83,9 @@ export default function GamePage() {
         tabs={[
           { value: "overview", label: "Overview" },
           { value: "media", label: "Media" },
-          { value: "reviews", label: "Reviews", count: game.community.reviewCount },
+          { value: "reviews", label: "Your review" },
           { value: "details", label: "Details" },
           { value: "related", label: "Related" },
-          { value: "discussions", label: "Discussions" },
         ]}
       />
       <div className="py-6">
@@ -96,11 +94,9 @@ export default function GamePage() {
         {tab === "reviews" && <Reviews game={game} viewer={viewer} />}
         {tab === "details" && <Details game={game} />}
         {tab === "related" && <Related slug={slug} game={game} />}
-        {tab === "discussions" && <Discussions slug={slug} game={game} />}
       </div>
       <p className="border-t border-line pt-4 text-[11px] text-subtle">
         Game information and artwork from <a className="underline" href={game.rawgId ? `https://rawg.io/games/${game.slug}` : "https://rawg.io"} target="_blank" rel="noreferrer">RAWG</a>.
-        {game.corrected && " Some fields were corrected by Krillion moderators."} Community ratings and counts come from Krillion members only.
       </p>
     </div>
   );
@@ -134,13 +130,12 @@ function Header({ game, viewer, onTab }: { game: Detail; viewer: Viewer | null; 
   const d = useGameDialogs();
   const a = useGameActions();
   const [review, setReview] = React.useState(false);
-  const [admin, setAdmin] = React.useState(false);
   const status = viewer?.entry?.status ?? null;
   const upcoming = game.released && daysUntil(game.released) > 0;
-  const needAuth = (fn: () => void) => () => (me ? fn() : (location.href = `/login?next=${encodeURIComponent(location.pathname)}`));
+  const needAuth = (fn: () => void) => () => (me ? fn() : (location.href = withBase("/onboarding")));
   const notify = useAction((on: boolean) => api(`/me/wishlist/${game.id}`, { method: "PUT", body: { notifyRelease: on } }), { invalidate: LIBRARY_KEYS, success: (on) => (on ? "We'll notify you on release day" : "Release reminder turned off") });
   const share = async () => {
-    const url = location.origin + `/games/${game.slug}`;
+    const url = location.href;
     if (navigator.share) {
       try {
         await navigator.share({ title: game.name, url });
@@ -152,10 +147,10 @@ function Header({ game, viewer, onTab }: { game: Detail; viewer: Viewer | null; 
   };
   const addCompare = () => {
     const list: string[] = JSON.parse(localStorage.getItem("kr-compare") ?? "[]");
-    if (list.includes(game.slug)) return (location.href = `/compare?games=${list.join(",")}`);
+    if (list.includes(game.slug)) return (location.href = withBase(`/compare?games=${list.join(",")}`));
     const next = [...list, game.slug].slice(-4);
     localStorage.setItem("kr-compare", JSON.stringify(next));
-    toast.success(`Added to comparison (${next.length}/4)`, { action: { label: "Compare", onClick: () => (location.href = `/compare?games=${next.join(",")}`) } });
+    toast.success(`Added to comparison (${next.length}/4)`, { action: { label: "Compare", onClick: () => (location.href = withBase(`/compare?games=${next.join(",")}`)) } });
   };
 
   return (
@@ -184,11 +179,11 @@ function Header({ game, viewer, onTab }: { game: Detail; viewer: Viewer | null; 
           </p>
           <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
             <Stat label="Release" value={game.tba ? "TBA" : game.released ? formatDate(game.released) : "Unknown"} hint={upcoming ? `${daysUntil(game.released!)} days to go` : undefined} />
-            <Stat label="Community" value={game.community.averageRating != null ? <span className="inline-flex items-center gap-1"><Star className="size-3.5 fill-current text-accent" />{fmtRating(game.community.averageRating, ratingDisplay)}</span> : "No ratings"} hint={`${game.community.ratingCount} Krillion ratings`} />
+            <Stat label="Your rating" value={viewer?.rating ? <span className="inline-flex items-center gap-1"><Star className="size-3.5 fill-current text-accent" />{fmtRating(viewer.rating.score, ratingDisplay)}</span> : "Not rated"} />
             <Stat label="Critics" value={game.metacritic ?? "N/A"} hint="Metacritic score via RAWG" />
-            <Stat label="Reviews" value={game.community.reviewCount.toLocaleString()} hint="Published Krillion reviews" />
-            <Stat label="Tracking" value={game.community.tracking.toLocaleString()} hint={`${game.community.playing} playing · ${game.community.completed} completed on Krillion`} />
-            <Stat label="Wishlisted" value={game.community.wishlists.toLocaleString()} hint="Krillion members with this on their wishlist" />
+            <Stat label="RAWG players" value={game.rawgRating ? `${game.rawgRating.toFixed(2)} / 5` : "N/A"} hint={game.rawgRatingsCount ? `${game.rawgRatingsCount.toLocaleString()} ratings on RAWG` : "RAWG community rating"} />
+            <Stat label="Avg playtime" value={game.playtime ? `${game.playtime}h` : "N/A"} hint="Average playtime of RAWG players" />
+            <Stat label="Your hours" value={viewer?.entry?.hoursPlayed != null ? `${viewer.entry.hoursPlayed}h` : "—"} />
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-2">
             <div className="flex">
@@ -241,62 +236,19 @@ function Header({ game, viewer, onTab }: { game: Detail; viewer: Viewer | null; 
                 <MenuItem onSelect={needAuth(() => d.logSession(game))}><Timer className="size-4 text-subtle" /> Log play session</MenuItem>
                 <MenuItem onSelect={share}><Share2 className="size-4 text-subtle" /> Share game</MenuItem>
                 <MenuItem onSelect={addCompare}><Scale className="size-4 text-subtle" /> Add to comparison</MenuItem>
-                <MenuItem onSelect={() => onTab("discussions")}><MessagesSquare className="size-4 text-subtle" /> Discussions</MenuItem>
-                {me?.role === "admin" && (
-                  <>
-                    <MenuSeparator />
-                    <MenuItem onSelect={() => setAdmin(true)}><Shield className="size-4 text-subtle" /> Admin: correct metadata / feature</MenuItem>
-                  </>
-                )}
               </MenuContent>
             </Menu>
           </div>
         </div>
       </div>
       {review && <ReviewEditor game={game} existing={viewer?.review ?? null} platforms={game.platformDetails} hoursPlayed={viewer?.entry?.hoursPlayed} onClose={() => setReview(false)} />}
-      {admin && <AdminGameDialog game={game} onClose={() => setAdmin(false)} />}
     </section>
-  );
-}
-
-function AdminGameDialog({ game, onClose }: { game: Detail; onClose: () => void }) {
-  const q = useQuery({ queryKey: ["override", game.id], queryFn: () => api<Record<string, string>>(`/admin/games/${game.id}/override`) });
-  const [f, setF] = React.useState<Record<string, string> | null>(null);
-  const [headline, setHeadline] = React.useState("");
-  React.useEffect(() => {
-    if (q.data && !f) setF({ ...q.data, franchise: game.franchises[0]?.name ?? "" });
-  }, [q.data, f, game.franchises]);
-  const save = useAction(() => api(`/admin/games/${game.id}/override`, { method: "PUT", body: Object.fromEntries(Object.entries(f!).map(([k, v]) => [k, v || undefined]).concat([["franchise", f!.franchise ?? ""]])) }), { invalidate: [["game"]], success: "Metadata saved", onDone: onClose });
-  const feature = useAction(() => api(`/admin/featured/${game.id}`, { method: "PUT", body: { headline: headline || null, active: true } }), { invalidate: [["home"]], success: "Added to the homepage hero" });
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title="Admin: game metadata" description="Corrections override RAWG data for display. Leave a field empty to use RAWG's value." size="lg" footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => save.mutate(undefined)} loading={save.isPending}>Save corrections</Button></>}>
-      {!f ? <Spinner /> : (
-        <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Name"><Input value={f.name ?? ""} placeholder={game.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-            <Field label="Release date"><Input type="date" value={f.released ?? ""} onChange={(e) => setF({ ...f, released: e.target.value })} /></Field>
-            <Field label="Game engine"><Input value={f.engine ?? ""} onChange={(e) => setF({ ...f, engine: e.target.value })} /></Field>
-            <Field label="Franchise"><Input value={f.franchise ?? ""} onChange={(e) => setF({ ...f, franchise: e.target.value })} /></Field>
-            <Field label="Website"><Input type="url" value={f.website ?? ""} onChange={(e) => setF({ ...f, website: e.target.value })} /></Field>
-          </div>
-          <Field label="Description"><Textarea rows={5} value={f.description ?? ""} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
-          <div className="rounded-lg border border-line p-3">
-            <div className="mb-2 text-[13px] font-medium">Feature on homepage</div>
-            <div className="flex gap-2">
-              <Input placeholder="Optional headline" value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={200} />
-              <Button onClick={() => feature.mutate(undefined)} loading={feature.isPending}>Feature</Button>
-            </div>
-          </div>
-        </div>
-      )}
-    </Dialog>
   );
 }
 
 function Overview({ game }: { game: Detail }) {
   const [more, setMore] = React.useState(false);
   const desc = game.description?.trim();
-  const steam = useQuery({ queryKey: ["steam", game.slug], queryFn: () => api<{ steam: Steam | null }>(`/games/${game.slug}/steam`), staleTime: 3600_000 });
   const modes = game.tags.filter((t) => ["singleplayer", "multiplayer", "co-op", "online-co-op", "local-co-op", "split-screen", "pvp", "online-multiplayer", "local-multiplayer", "massively-multiplayer"].includes(t.slug));
   const features = game.tags.filter((t) => !modes.includes(t)).slice(0, 18);
   return (
@@ -319,12 +271,6 @@ function Overview({ game }: { game: Detail }) {
             <div className="flex flex-wrap gap-1.5">{features.map((t) => <Badge key={t.id}>{t.name}</Badge>)}</div>
           </section>
         )}
-        {steam.data?.steam?.categories.length ? (
-          <section>
-            <h2 className="mb-3 text-[15px] font-semibold">Steam features</h2>
-            <div className="flex flex-wrap gap-1.5">{steam.data.steam.categories.map((c) => <Badge key={c}>{c}</Badge>)}</div>
-          </section>
-        ) : null}
       </div>
       <aside className="space-y-4">
         <Card className="p-4">
@@ -432,87 +378,36 @@ function Media({ slug, name }: { slug: string; name: string }) {
 }
 
 function Reviews({ game, viewer }: { game: Detail; viewer: Viewer | null }) {
-  const [sort, setSort] = React.useState("helpful");
-  const [page, setPage] = React.useState(1);
-  const [all, setAll] = React.useState<ReviewRow[]>([]);
   const [editor, setEditor] = React.useState(false);
   const { me } = useMe();
-  const { ratingDisplay } = usePrefs();
-  const q = useQuery({ queryKey: ["game-reviews", game.slug, sort, page], queryFn: () => api<{ results: ReviewRow[]; hasMore: boolean }>(`/games/${game.slug}/reviews?sort=${sort}&page=${page}`) });
-  React.useEffect(() => {
-    if (q.data) setAll((prev) => (page === 1 ? q.data.results : [...prev, ...q.data.results.filter((r) => !prev.some((p) => p.id === r.id))]));
-  }, [q.data, page]);
-  const c = game.community;
+  const d = useGameDialogs();
+  const r = viewer?.review;
   return (
-    <div className="grid gap-8 lg:grid-cols-[300px_1fr]">
-      <aside className="space-y-4">
-        <Card className="p-5">
-          <div className="text-[11px] uppercase tracking-wider text-subtle">Krillion community</div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-4xl font-semibold tabular-nums">{c.averageRating != null ? fmtRating(c.averageRating, ratingDisplay) : "–"}</span>
-            {ratingDisplay === "10" && c.averageRating != null && <span className="text-sm text-subtle">/ 10</span>}
+    <div className="max-w-3xl space-y-4">
+      {r && me ? (
+        <>
+          {r.status === "draft" && <div className="text-xs font-medium text-amber-400">Draft — keep writing whenever you like.</div>}
+          <ReviewCard
+            expanded
+            review={{ ...r, gameId: game.id, platformName: game.platformDetails.find((p) => p.id === r.platformId)?.name ?? null, helpfulCount: 0, commentCount: 0, publishedAt: r.status === "published" ? (r as { publishedAt?: string }).publishedAt ?? null : null, updatedAt: "", rating: viewer?.rating?.score ?? null, author: { id: me.id, username: me.username, displayName: me.displayName, avatarUrl: me.avatarUrl } } as ReviewRow}
+          />
+          <div className="flex gap-2">
+            <Button onClick={() => setEditor(true)}><PenSquare className="size-4" /> Edit review</Button>
+            {!viewer?.rating && <Button variant="ghost" onClick={() => d.rate(game)}><Star className="size-4" /> Add a rating</Button>}
           </div>
-          <div className="text-xs text-subtle">{c.ratingCount} ratings · {c.reviewCount} reviews</div>
-          <div className="mt-4 h-36">
-            {c.ratingCount ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={c.distribution} margin={{ top: 0, right: 0, left: -28, bottom: 0 }}>
-                  <XAxis dataKey="score" tick={{ fontSize: 10, fill: "var(--fg-3)" }} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: "var(--fg-3)" }} axisLine={false} tickLine={false} />
-                  <RTooltip cursor={{ fill: "var(--card-hover)" }} contentStyle={{ background: "var(--bg-2)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }} formatter={(v) => [v, "Ratings"]} labelFormatter={(l) => `Score ${l}`} />
-                  <Bar dataKey="count" fill="var(--accent)" radius={[3, 3, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : <div className="grid h-full place-items-center text-xs text-subtle">No ratings yet</div>}
-          </div>
-        </Card>
-        <Button variant="primary" className="w-full" onClick={() => (me ? setEditor(true) : (location.href = "/login"))}>
-          <PenSquare className="size-4" /> {viewer?.review ? "Edit your review" : "Write a review"}
-        </Button>
-      </aside>
-      <div>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold">Reviews</h2>
-          <Select className="w-auto" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }} aria-label="Sort reviews">
-            <option value="helpful">Most helpful</option>
-            <option value="recent">Newest</option>
-            <option value="highest">Highest rated</option>
-            <option value="lowest">Lowest rated</option>
-          </Select>
-        </div>
-        {q.error ? <ErrorState error={q.error} /> : q.isLoading && page === 1 ? <div className="space-y-3"><Skeleton className="h-36" /><Skeleton className="h-36" /></div> : !all.length ? (
-          <EmptyState icon={PenSquare} title="No reviews yet">Be the first to share what you think of {game.name}.</EmptyState>
-        ) : (
-          <div className="space-y-3">
-            {all.map((r) => <ReviewCard key={r.id} review={r} />)}
-            {q.data?.hasMore && <Button className="w-full" onClick={() => setPage((p) => p + 1)} loading={q.isFetching}>Load more reviews</Button>}
-          </div>
-        )}
-      </div>
+        </>
+      ) : (
+        <EmptyState icon={PenSquare} title="You haven't reviewed this game" action={<Button variant="primary" onClick={() => (me ? setEditor(true) : (location.href = withBase("/onboarding")))}><PenSquare className="size-4" /> Write a review</Button>}>
+          Write down what you thought — your reviews are saved with your library and show up in Your Reviews.
+        </EmptyState>
+      )}
       {editor && <ReviewEditor game={game} existing={viewer?.review ?? null} platforms={game.platformDetails} hoursPlayed={viewer?.entry?.hoursPlayed} onClose={() => setEditor(false)} />}
     </div>
   );
 }
 
-interface Steam {
-  appId: number;
-  url: string;
-  price: { final: string; initial: string | null; discountPct: number; currency: string } | null;
-  isFree: boolean;
-  languages: string[];
-  fullAudioLanguages: string[];
-  controllerSupport: string | null;
-  accessibility: string[];
-  categories: string[];
-  requirements: { minimum: string | null; recommended: string | null };
-  fetchedAt: string;
-}
-
 function Details({ game }: { game: Detail }) {
-  const steam = useQuery({ queryKey: ["steam", game.slug], queryFn: () => api<{ steam: Steam | null }>(`/games/${game.slug}/steam`), staleTime: 3600_000 });
-  const s = steam.data?.steam;
   const pc = game.platformDetails.find((p) => p.slug === "pc")?.requirements;
-  const req = { minimum: s?.requirements.minimum ?? pc?.minimum ?? null, recommended: s?.requirements.recommended ?? pc?.recommended ?? null };
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Card className="p-5">
@@ -520,32 +415,30 @@ function Details({ game }: { game: Detail }) {
         <dl className="space-y-3 text-sm">
           <Row label="Developers">{game.developers.length ? game.developers.map((d) => d.name).join(", ") : <NA />}</Row>
           <Row label="Publishers">{game.publishers.length ? game.publishers.map((d) => d.name).join(", ") : <NA />}</Row>
-          <Row label="Game engine">{game.engine ?? <NA />}</Row>
           <Row label="Age rating">{game.esrb ? `ESRB ${game.esrb}` : <NA />}</Row>
           {game.alternativeNames.length > 0 && <Row label="Also known as">{game.alternativeNames.join(" · ")}</Row>}
+          {game.website && <Row label="Website"><a href={game.website} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-accent">Official site <ExternalLink className="size-3" /></a></Row>}
         </dl>
       </Card>
       <Card className="p-5">
-        <h2 className="mb-1 text-[15px] font-semibold">Store, languages & accessibility</h2>
-        <p className="mb-4 text-[11px] text-subtle">{steam.isLoading ? "Checking Steam…" : s ? `From the Steam store (US), checked ${timeAgo(s.fetchedAt)}.` : "This game isn't on Steam, so Steam store data isn't available."}</p>
-        {steam.isLoading ? <Spinner /> : (
-          <dl className="space-y-3 text-sm">
-            <Row label="Price on Steam">{s ? (s.isFree ? "Free to play" : s.price ? <span>{s.price.final}{s.price.initial && <span className="ml-2 text-xs text-subtle line-through">{s.price.initial}</span>}{s.price.discountPct > 0 && <Badge tone="success" className="ml-2">-{s.price.discountPct}%</Badge>}</span> : <NA />) : <NA />}{s && <a href={s.url} target="_blank" rel="noreferrer noopener" className="ml-2 inline-flex items-center gap-1 text-xs text-accent">Steam page <ExternalLink className="size-3" /></a>}</Row>
-            <Row label="Controller support">{s?.controllerSupport ? (s.controllerSupport === "full" ? "Full controller support" : "Partial controller support") : <NA />}</Row>
-            <Row label="Supported languages">{s?.languages.length ? s.languages.join(", ") : <NA />}</Row>
-            {s?.fullAudioLanguages.length ? <Row label="Full audio">{s.fullAudioLanguages.join(", ")}</Row> : null}
-            <Row label="Accessibility features">{s?.accessibility.length ? <div className="flex flex-wrap gap-1.5">{s.accessibility.map((a) => <Badge key={a} tone="accent">{a}</Badge>)}</div> : <NA />}</Row>
-          </dl>
-        )}
+        <h2 className="mb-4 text-[15px] font-semibold">Platforms</h2>
+        {game.platformDetails.length ? (
+          <ul className="space-y-1.5 text-[13px]">
+            {game.platformDetails.map((p) => (
+              <li key={p.id} className="flex justify-between gap-3"><span>{p.name}</span><span className="text-subtle">{p.releasedAt ? formatDate(p.releasedAt) : game.tba ? "TBA" : "—"}</span></li>
+            ))}
+          </ul>
+        ) : <NA />}
+        <p className="mt-4 text-[11px] text-subtle">Prices, languages and accessibility aren&apos;t in RAWG&apos;s data. Check the game&apos;s store page for those.</p>
       </Card>
       <Card className="p-5 md:col-span-2">
         <h2 className="mb-4 text-[15px] font-semibold">PC system requirements</h2>
-        {req.minimum || req.recommended ? (
+        {pc?.minimum || pc?.recommended ? (
           <div className="grid gap-6 md:grid-cols-2">
             {(["minimum", "recommended"] as const).map((k) => (
               <div key={k}>
                 <div className="mb-2 text-[11px] uppercase tracking-wider text-subtle">{k}</div>
-                {req[k] ? <pre className="whitespace-pre-wrap font-sans text-[13px] leading-relaxed text-muted">{req[k]!.replace(/^(Minimum|Recommended):\s*/i, "")}</pre> : <NA />}
+                {pc[k] ? <pre className="whitespace-pre-wrap font-sans text-[13px] leading-relaxed text-muted">{pc[k]!.replace(/<[^>]+>/g, "").replace(/^(Minimum|Recommended):\s*/i, "")}</pre> : <NA />}
               </div>
             ))}
           </div>
@@ -583,46 +476,11 @@ function Related({ slug, game }: { slug: string; game: Detail }) {
   );
 }
 
-interface DiscussionRow { id: number; title: string; excerpt: string; hasSpoilers: boolean; replyCount: number; status: string; lastActivityAt: string; author: { username: string; displayName: string } }
 
-function Discussions({ slug, game }: { slug: string; game: Detail }) {
-  const { me } = useMe();
-  const q = useQuery({ queryKey: ["discussions", slug], queryFn: () => api<DiscussionRow[]>(`/games/${slug}/discussions`) });
-  const [open, setOpen] = React.useState(false);
-  const [f, setF] = React.useState({ title: "", body: "", hasSpoilers: false });
-  const router = useRouter();
-  const create = useAction(() => api<{ id: number }>(`/games/${slug}/discussions`, { body: f }), { invalidate: [["discussions"]], success: "Discussion started" });
+export default function Page() {
   return (
-    <div>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-[15px] font-semibold">Discussions about {game.name}</h2>
-        <Button variant="primary" size="sm" onClick={() => (me ? setOpen(true) : (location.href = "/login"))}><MessagesSquare className="size-4" /> New discussion</Button>
-      </div>
-      {q.isLoading ? <Skeleton className="h-24" /> : q.error ? <ErrorState error={q.error} /> : !q.data!.length ? (
-        <EmptyState icon={MessagesSquare} title="No discussions yet">Start one: ask for tips, share theories or find people to play with.</EmptyState>
-      ) : (
-        <ul className="divide-y divide-line rounded-xl border border-line bg-card">
-          {q.data!.map((d) => (
-            <li key={d.id}>
-              <Link href={`/discussions/${d.id}`} className="flex items-center gap-4 px-4 py-3 hover:bg-card-hover">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2"><span className="truncate text-sm font-medium text-fg">{d.title}</span>{d.hasSpoilers && <Badge tone="warning">Spoilers</Badge>}{d.status === "locked" && <Badge>Locked</Badge>}</div>
-                  <div className="mt-0.5 text-xs text-subtle">by {d.author.displayName} · active {timeAgo(d.lastActivityAt)}</div>
-                </div>
-                <span className="inline-flex items-center gap-1 text-xs text-subtle"><Users className="size-3.5" /> {d.replyCount}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Dialog open={open} onOpenChange={setOpen} title="New discussion" description={game.name} footer={<><Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button variant="primary" loading={create.isPending} disabled={f.title.trim().length < 3 || !f.body.trim()} onClick={() => create.mutate(undefined, { onSuccess: (r) => { setOpen(false); router.push(`/discussions/${(r as { id: number }).id}`); } })}>Post</Button></>}>
-        <div className="space-y-4">
-          <Field label="Title"><Input maxLength={140} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
-          <Field label="Message" hint="Use ||spoiler|| to hide spoilers."><Textarea rows={6} maxLength={10000} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
-          <Switch checked={f.hasSpoilers} onCheckedChange={(v) => setF({ ...f, hasSpoilers: v })} label="Contains spoilers" />
-        </div>
-      </Dialog>
-    </div>
+    <React.Suspense>
+      <GamePage />
+    </React.Suspense>
   );
 }
-

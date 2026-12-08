@@ -579,16 +579,7 @@ export async function similarGames(gameId: number, limit = 12) {
   return res.results.filter((x) => x.id !== gameId).slice(0, limit);
 }
 
-/* ───────────── Steam store data (prices, languages, requirements, accessibility) ───────────── */
-const STEAM_ACCESSIBILITY = new Set([
-  "Adjustable Text Size", "Subtitle Options", "Color Alternatives", "Camera Comfort", "Custom Volume Controls",
-  "Stereo Sound", "Surround Sound", "Playable without Timed Input", "Keyboard Only Option", "Mouse Only Option",
-  "Touch Only Option", "Adjustable Difficulty", "Save Anytime",
-]);
-
-const stripHtml = (s: string) =>
-  s.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(li|p|ul|strong)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{2,}/g, "\n").trim();
-
+/* ───────────── Steam store data ───────────── */
 export interface SteamInfo {
   appId: number;
   url: string;
@@ -603,52 +594,11 @@ export interface SteamInfo {
   fetchedAt: string;
 }
 
-export async function steamInfo(gameId: number): Promise<SteamInfo | null> {
-  const g = await one<{ rawg_id: number | null; steam_app_id: number | null }>(`select rawg_id, steam_app_id from games where id = $1`, [gameId]);
-  if (!g?.rawg_id) return null;
-  let appId = g.steam_app_id;
-  if (!appId) {
-    const stores = await rawg(`/games/${g.rawg_id}/stores`, {}, 7 * DAY, (raw) => (raw as RawgList<{ store_id: number; url: string }>).results);
-    const steam = stores.find((s) => /store\.steampowered\.com\/app\/(\d+)/.test(s.url));
-    appId = steam ? Number(/app\/(\d+)/.exec(steam.url)![1]) : null;
-    if (!appId) return null;
-    await sql(`update games set steam_app_id = $2 where id = $1`, [gameId, appId]);
-  }
-  return cached(`steam:appdetails:${appId}`, DAY, async () => {
-    const started = Date.now();
-    let status = 0;
-    try {
-      const res = await fetch(`https://store.steampowered.com/api/appdetails?appids=${appId}&cc=us&l=english`, { signal: AbortSignal.timeout(10_000) });
-      status = res.status;
-      if (!res.ok) throw new HttpError(502, "Steam store is unavailable.", "STEAM_ERROR");
-      const j = (await res.json()) as Record<string, { success: boolean; data?: Record<string, unknown> }>;
-      const d = j[String(appId)]?.data as
-        | { is_free: boolean; supported_languages?: string; controller_support?: string; categories?: { description: string }[]; pc_requirements?: { minimum?: string; recommended?: string } | []; price_overview?: { currency: string; initial_formatted: string; final_formatted: string; discount_percent: number } }
-        | undefined;
-      if (!d) return null;
-      const langsRaw = d.supported_languages ?? "";
-      const langs = stripHtml(langsRaw.split("<br>")[0]).split(",").map((s) => s.replace(/\*/g, "").trim()).filter(Boolean);
-      const audio = langsRaw.split(",").filter((s) => s.includes("<strong>*</strong>")).map((s) => stripHtml(s).replace(/\*/g, "").trim());
-      const cats = (d.categories ?? []).map((c) => c.description);
-      const req = Array.isArray(d.pc_requirements) ? {} : d.pc_requirements ?? {};
-      const info: SteamInfo = {
-        appId: appId!,
-        url: `https://store.steampowered.com/app/${appId}/`,
-        price: d.price_overview
-          ? { final: d.price_overview.final_formatted, initial: d.price_overview.discount_percent ? d.price_overview.initial_formatted : null, discountPct: d.price_overview.discount_percent, currency: d.price_overview.currency }
-          : null,
-        isFree: d.is_free,
-        languages: langs,
-        fullAudioLanguages: audio,
-        controllerSupport: d.controller_support ?? (cats.includes("Full controller support") ? "full" : cats.includes("Partial Controller Support") ? "partial" : null),
-        accessibility: cats.filter((c) => STEAM_ACCESSIBILITY.has(c)),
-        categories: cats.filter((c) => !STEAM_ACCESSIBILITY.has(c)),
-        requirements: { minimum: req.minimum ? stripHtml(req.minimum) : null, recommended: req.recommended ? stripHtml(req.recommended) : null },
-        fetchedAt: new Date().toISOString(),
-      };
-      return info;
-    } finally {
-      sql(`insert into api_requests (provider, endpoint, status, duration_ms) values ('steam', '/appdetails', $1, $2)`, [status || null, Date.now() - started]).catch(() => {});
-    }
-  });
+/**
+ * Steam's store API doesn't allow requests from browsers (no CORS), so the in-browser build
+ * can't show Steam prices, languages or accessibility data. Kept as a typed stub so pages can say so.
+ */
+export async function steamInfo(_gameId: number): Promise<SteamInfo | null> {
+  void _gameId;
+  return null;
 }

@@ -143,7 +143,7 @@ export function StatsDashboard({ s }: { s: Stats }) {
             <li key={i} className="relative">
               <span className="absolute -left-[25px] top-1.5 size-2.5 rounded-full border-2 border-bg-2" style={{ background: STATUS_COLORS[x.status] ?? "#64748b" }} />
               <div className="text-[11px] text-subtle">{formatDate(x.completedAt ?? x.startedAt)}</div>
-              <div className="text-[13px]"><Link href={`/games/${x.slug}`} className="font-medium hover:text-accent">{x.name}</Link> <span className="text-muted">· {x.completedAt ? (x.status === "full_completed" ? "100% completed" : "completed") : "started"}</span></div>
+              <div className="text-[13px]"><Link href={`/game?slug=${x.slug}`} className="font-medium hover:text-accent">{x.name}</Link> <span className="text-muted">· {x.completedAt ? (x.status === "full_completed" ? "100% completed" : "completed") : "started"}</span></div>
             </li>
           ))}
         </ol>
@@ -278,10 +278,6 @@ export function RecapCard({ r, username }: { r: Recap; username: string }) {
     a.href = c.toDataURL("image/png");
     a.click();
   };
-  const share = () => {
-    navigator.clipboard.writeText(`${location.origin}/u/${username}/recap/${r.year}`);
-    toast.success("Recap link copied. It respects your statistics privacy setting.");
-  };
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-card to-bg-2">
       <div className="p-6 sm:p-8">
@@ -293,7 +289,6 @@ export function RecapCard({ r, username }: { r: Recap; username: string }) {
           </div>
           <div className="flex gap-2">
             <Button size="sm" onClick={download}><Download className="size-4" /> Save image</Button>
-            <Button size="sm" onClick={share}><Link2 className="size-4" /> Copy link</Button>
           </div>
         </div>
         <div className="mt-8 grid grid-cols-2 gap-6 sm:grid-cols-4">
@@ -304,7 +299,7 @@ export function RecapCard({ r, username }: { r: Recap; username: string }) {
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           <div className="rounded-xl border border-line bg-bg-2/60 p-4">
             <div className="text-xs text-subtle">Most played</div>
-            <div className="mt-1 font-medium">{r.mostPlayed ? <Link href={`/games/${r.mostPlayed.slug}`} className="hover:text-accent">{r.mostPlayed.name}</Link> : "Log play sessions to see this"}</div>
+            <div className="mt-1 font-medium">{r.mostPlayed ? <Link href={`/game?slug=${r.mostPlayed.slug}`} className="hover:text-accent">{r.mostPlayed.name}</Link> : "Log play sessions to see this"}</div>
             {r.mostPlayed && <div className="text-xs text-subtle">{r.mostPlayed.hours}h logged</div>}
             <div className="mt-3 text-xs text-subtle">Top genre</div>
             <div className="mt-1 font-medium">{r.topGenre ?? "—"}</div>
@@ -312,7 +307,7 @@ export function RecapCard({ r, username }: { r: Recap; username: string }) {
           <div className="rounded-xl border border-line bg-bg-2/60 p-4">
             <div className="text-xs text-subtle">Highest rated this year</div>
             {r.topRated.length ? (
-              <ol className="mt-1 space-y-1 text-sm">{r.topRated.map((g, i) => <li key={g.slug} className="flex gap-2"><span className="w-4 text-subtle">{i + 1}</span><Link href={`/games/${g.slug}`} className="flex-1 truncate hover:text-accent">{g.name}</Link><span className="font-semibold text-accent">{g.score}</span></li>)}</ol>
+              <ol className="mt-1 space-y-1 text-sm">{r.topRated.map((g, i) => <li key={g.slug} className="flex gap-2"><span className="w-4 text-subtle">{i + 1}</span><Link href={`/game?slug=${g.slug}`} className="flex-1 truncate hover:text-accent">{g.name}</Link><span className="font-semibold text-accent">{g.score}</span></li>)}</ol>
             ) : <div className="mt-1 text-sm text-muted">No ratings this year yet.</div>}
           </div>
         </div>

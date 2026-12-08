@@ -6,15 +6,15 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Activity, ArrowUp, BarChart3, Bell, CalendarDays, CheckCircle2, ChevronsLeft, Compass, Dices, Flame, FolderHeart, Gamepad2,
-  Heart, HelpCircle, Home, Library, LogOut, MessagesSquare, Newspaper, PanelLeft, Play, Plus, Rocket, Scale, Search, Settings, Shield,
-  Sparkles, Star, Trophy, User, Users, WifiOff, PenSquare, Clock,
+  ArrowUp, BarChart3, Bell, CalendarDays, CheckCircle2, ChevronsLeft, Compass, Dices, Flame, FolderHeart, Gamepad2,
+  Heart, HelpCircle, Home, Library, PanelLeft, Play, Plus, Rocket, Scale, Search, Settings,
+  Sparkles, Star, Trophy, User, WifiOff, PenSquare, Clock,
 } from "lucide-react";
 import { api, useMe } from "@/lib/client";
 import { cn, timeAgo } from "@/lib/utils";
 import { CommandPalette } from "./command-palette";
 import { useGameDialogs } from "./game-dialogs";
-import { Avatar, Button, Kbd, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Popover, PopoverContent, PopoverTrigger, Tip, btn } from "./ui";
+import { Avatar, Button, Kbd, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Popover, PopoverContent, PopoverTrigger, Tip, btn } from "./ui";
 
 type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; auth?: boolean };
 const NAV: { title: string; items: NavItem[] }[] = [
@@ -28,7 +28,6 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: "/upcoming", label: "Upcoming", icon: Rocket },
       { href: "/top-rated", label: "Top Rated", icon: Trophy },
       { href: "/calendar", label: "Release Calendar", icon: CalendarDays },
-      { href: "/news", label: "News", icon: Newspaper },
       { href: "/random", label: "Random Game", icon: Dices },
     ],
   },
@@ -42,16 +41,9 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: "/wishlist", label: "Wishlist", icon: Heart },
       { href: "/collections", label: "Collections", icon: FolderHeart },
       { href: "/recommendations", label: "For You", icon: Star },
+      { href: "/reviews", label: "Your Reviews", icon: PenSquare },
       { href: "/stats", label: "Statistics", icon: BarChart3 },
-    ],
-  },
-  {
-    title: "Community",
-    items: [
-      { href: "/activity", label: "Activity Feed", icon: Activity },
-      { href: "/friends", label: "Friends", icon: Users },
-      { href: "/reviews", label: "Reviews", icon: PenSquare },
-      { href: "/discussions", label: "Discussions", icon: MessagesSquare },
+      { href: "/compare", label: "Compare", icon: Scale },
     ],
   },
   {
@@ -93,7 +85,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
             {!collapsed ? <div className="px-2 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-subtle">{sec.title}</div> : <div className="mx-auto mb-2 h-px w-6 bg-line" />}
             <ul className="space-y-0.5">
               {sec.items.map((it) => {
-                const active = isActive(path, it.href === "/profile" && me ? `/u/${me.username}` : it.href) || (it.href === "/profile" && path.startsWith("/u/" + me?.username));
+                const active = isActive(path, it.href);
                 const link = (
                   <Link
                     href={it.href}
@@ -113,15 +105,6 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
             </ul>
           </div>
         ))}
-        {me && me.role !== "user" && (
-          <div className="mt-4">
-            {!collapsed && <div className="px-2 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-subtle">Admin</div>}
-            <Link href="/admin" className={cn("flex h-8 items-center gap-2.5 rounded-lg px-2 text-[13px] font-medium", path.startsWith("/admin") ? "bg-card text-fg" : "text-muted hover:text-fg", collapsed && "justify-center px-0")}>
-              <Shield className="size-4" />
-              {!collapsed && "Administration"}
-            </Link>
-          </div>
-        )}
       </nav>
       <div className="border-t border-line p-3">
         <button onClick={onToggle} className={btn("ghost", "sm", "w-full justify-start")} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
@@ -199,25 +182,10 @@ export interface Notif {
 }
 
 export function notificationText(n: Notif): { text: React.ReactNode; href: string } {
-  const who = n.actor ? <b className="font-medium text-fg">{n.actor.displayName}</b> : null;
   const d = n.data;
   switch (n.kind) {
-    case "friend_request":
-      return d.accepted ? { text: <>{who} accepted your friend request</>, href: `/u/${n.actor?.username}` } : { text: <>{who} sent you a friend request</>, href: "/friends?tab=requests" };
-    case "follow":
-      return { text: <>{who} started following you</>, href: `/u/${n.actor?.username}` };
-    case "review_interaction":
-      return d.type === "helpful"
-        ? { text: <>{who} found your review of <b className="font-medium text-fg">{String(d.gameName)}</b> helpful</>, href: `/reviews/${d.reviewId}` }
-        : { text: <>{who} commented on your {String(d.target ?? "post")}</>, href: d.reviewId ? `/reviews/${d.reviewId}` : "/activity" };
-    case "collection_interaction":
-      return d.type === "invite"
-        ? { text: <>{who} invited you to collaborate on <b className="font-medium text-fg">{String(d.title)}</b></>, href: `/collections/${d.collectionId}` }
-        : { text: <>{who} {d.type === "like" ? "liked" : "commented on"} your collection <b className="font-medium text-fg">{String(d.title)}</b></>, href: `/collections/${d.collectionId}` };
-    case "discussion_reply":
-      return { text: <>{who} replied in <b className="font-medium text-fg">{String(d.title)}</b></>, href: `/discussions/${d.discussionId}` };
     case "release":
-      return { text: <><b className="font-medium text-fg">{String(d.name)}</b> from your wishlist is out now</>, href: `/games/${d.slug}` };
+      return { text: <><b className="font-medium text-fg">{String(d.name)}</b> from your wishlist is out now</>, href: `/game?slug=${d.slug}` };
     case "milestone":
       return { text: <>Milestone: you&apos;ve completed <b className="font-medium text-fg">{String(d.count)}</b> game{d.count === 1 ? "" : "s"}</>, href: "/stats" };
     default:
@@ -247,62 +215,10 @@ export function NotificationRow({ n, onNavigate }: { n: Notif; onNavigate?: () =
   );
 }
 
-function FriendActivityButton() {
-  const [open, setOpen] = React.useState(false);
-  const q = useQuery({ queryKey: ["friends"], queryFn: () => api<{ friends: { user: { username: string; displayName: string; avatarUrl: string | null }; playing: { slug: string; name: string } | null }[] }>("/friends"), enabled: open });
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button className={btn("ghost", "icon", "hidden sm:inline-flex")} aria-label="Friend activity">
-          <Users className="size-[18px]" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-72">
-        <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <span className="text-sm font-semibold">Friends playing now</span>
-          <Link href="/activity" onClick={() => setOpen(false)} className="text-xs text-muted hover:text-fg">Feed</Link>
-        </div>
-        <div className="max-h-80 overflow-y-auto p-1">
-          {q.isLoading ? (
-            <div className="p-4 text-center text-sm text-subtle">Loading…</div>
-          ) : !q.data?.friends.length ? (
-            <div className="p-6 text-center text-sm text-muted">
-              No friends yet. <Link href="/friends?tab=find" onClick={() => setOpen(false)} className="text-accent">Find people</Link>
-            </div>
-          ) : (
-            q.data.friends.map((f) => (
-              <Link key={f.user.username} href={`/u/${f.user.username}`} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-card">
-                <Avatar user={f.user} size={28} />
-                <div className="min-w-0">
-                  <div className="truncate text-[13px] font-medium">{f.user.displayName}</div>
-                  <div className="truncate text-xs text-subtle">{f.playing ? `Playing ${f.playing.name}` : "Not playing anything right now"}</div>
-                </div>
-              </Link>
-            ))
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 function AccountMenu() {
   const { me } = useMe();
   const router = useRouter();
-  const qc = useQueryClient();
-  if (!me)
-    return (
-      <div className="flex items-center gap-2">
-        <Link href="/login" className={btn("ghost", "sm")}>Sign in</Link>
-        <Link href="/register" className={btn("primary", "sm")}>Join</Link>
-      </div>
-    );
-  const logout = async () => {
-    await api("/auth/logout", { method: "POST" });
-    qc.clear();
-    router.push("/");
-    router.refresh();
-  };
+  if (!me) return <Link href="/onboarding" className={btn("primary", "sm")}>Set up profile</Link>;
   return (
     <Menu>
       <MenuTrigger asChild>
@@ -313,18 +229,14 @@ function AccountMenu() {
       <MenuContent className="w-56">
         <div className="px-2.5 py-2">
           <div className="truncate text-sm font-medium">{me.displayName}</div>
-          <div className="truncate text-xs text-subtle">@{me.username}</div>
+          <div className="truncate text-xs text-subtle">@{me.username} · saved in this browser</div>
         </div>
         <MenuSeparator />
-        <MenuItem onSelect={() => router.push(`/u/${me.username}`)}><User className="size-4 text-subtle" /> Profile</MenuItem>
+        <MenuItem onSelect={() => router.push("/profile")}><User className="size-4 text-subtle" /> Profile</MenuItem>
         <MenuItem onSelect={() => router.push("/library")}><Library className="size-4 text-subtle" /> My library</MenuItem>
         <MenuItem onSelect={() => router.push("/stats")}><BarChart3 className="size-4 text-subtle" /> Statistics</MenuItem>
         <MenuItem onSelect={() => router.push("/compare")}><Scale className="size-4 text-subtle" /> Compare games</MenuItem>
         <MenuItem onSelect={() => router.push("/settings")}><Settings className="size-4 text-subtle" /> Settings</MenuItem>
-        {me.role !== "user" && <MenuItem onSelect={() => router.push("/admin")}><Shield className="size-4 text-subtle" /> Administration</MenuItem>}
-        <MenuSeparator />
-        <MenuLabel>Signed in as {me.email}</MenuLabel>
-        <MenuItem onSelect={logout}><LogOut className="size-4 text-subtle" /> Sign out</MenuItem>
       </MenuContent>
     </Menu>
   );
@@ -352,7 +264,6 @@ function Topbar({ onSearch }: { onSearch: () => void }) {
               </button>
             </Tip>
             <button onClick={d.quickAdd} className={btn("ghost", "icon", "sm:hidden")} aria-label="Quick add a game"><Plus className="size-[18px]" /></button>
-            <FriendActivityButton />
             <NotificationsButton />
           </>
         )}
@@ -369,8 +280,8 @@ function MobileNav() {
     { href: "/", label: "Home", icon: Home },
     { href: "/discover", label: "Discover", icon: Compass },
     { href: "/library", label: "Library", icon: Gamepad2 },
-    { href: "/activity", label: "Community", icon: Users },
-    { href: me ? `/u/${me.username}` : "/login", label: "Profile", icon: User },
+    { href: "/collections", label: "Collections", icon: FolderHeart },
+    { href: me ? "/profile" : "/onboarding", label: "Profile", icon: User },
   ];
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Mobile navigation">
@@ -462,7 +373,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setTimeout(() => (g = false), 800);
         return;
       } else if (!typing && g) {
-        const dest = { h: "/", d: "/discover", l: "/library", b: "/backlog", w: "/wishlist", s: "/stats", a: "/activity", c: "/collections", n: "/news" }[e.key];
+        const dest = { h: "/", d: "/discover", l: "/library", b: "/backlog", w: "/wishlist", s: "/stats", c: "/collections" }[e.key];
         if (dest) router.push(dest);
       }
       g = false;

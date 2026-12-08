@@ -2,19 +2,19 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Bookmark, Flag, GripVertical, Heart, Link2, Lock, MessageCircle, MoreHorizontal, Pencil, Plus, Trash2, UserPlus, Users, X } from "lucide-react";
+import { GripVertical, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { api, useAction, useMe } from "@/lib/client";
+import { api, useAction } from "@/lib/client";
 import type { GameCard as Game } from "@/lib/types";
 import { cn, timeAgo } from "@/lib/utils";
 import { GameSearchBox } from "@/components/game-dialogs";
 import { GameCard } from "@/components/games";
-import { Comments, ReportDialog, RichText } from "@/components/social";
+import { RichText } from "@/components/social";
 import { Avatar, Badge, Button, Dialog, EmptyState, ErrorState, Field, Input, Menu, MenuContent, MenuItem, MenuTrigger, Select, Skeleton, Switch, Textarea, useConfirm } from "@/components/ui";
 
 interface Collection {
@@ -36,38 +36,30 @@ interface Collection {
 }
 
 function Inner() {
-  const { id } = useParams<{ id: string }>();
   const sp = useSearchParams();
-  const token = sp.get("token");
+  const id = sp.get("id") ?? "";
   const router = useRouter();
   const qc = useQueryClient();
   const confirm = useConfirm();
-  const { me } = useMe();
   const key = ["collection", id];
-  const q = useQuery({ queryKey: key, queryFn: () => api<Collection>(`/collections/${id}${token ? `?token=${encodeURIComponent(token)}` : ""}`) });
+  const q = useQuery({ queryKey: key, queryFn: () => api<Collection>(`/collections/${id}`), enabled: /^\d+$/.test(id) });
   const [items, setItems] = React.useState<Collection["items"]>([]);
   const [adding, setAdding] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
-  const [people, setPeople] = React.useState(false);
-  const [report, setReport] = React.useState(false);
   React.useEffect(() => {
     if (q.data) setItems(q.data.items);
   }, [q.data]);
   const inv = [key, ["collections"], ["my-collections"]];
-  const like = useAction((on: boolean) => api(`/collections/${id}/like`, { method: on ? "PUT" : "DELETE" }), { invalidate: inv });
-  const bookmark = useAction((on: boolean) => api(`/collections/${id}/bookmark`, { method: on ? "PUT" : "DELETE" }), { invalidate: inv, success: (on) => (on ? "Bookmarked" : "Bookmark removed") });
   const add = useAction((g: Game) => api(`/collections/${id}/items`, { body: { gameId: g.id } }), { invalidate: inv, success: (g) => `Added ${g.name}` });
   const remove = useAction((g: Game) => api(`/collections/${id}/items/${g.id}`, { method: "DELETE" }), { invalidate: inv, success: (g) => `Removed ${g.name}` });
   const reorder = useAction((ids: number[]) => api(`/collections/${id}/items`, { method: "PATCH", body: { gameIds: ids } }), {});
   const del = useAction(() => api(`/collections/${id}`, { method: "DELETE" }), { invalidate: [["collections"], ["my-collections"]], success: "Collection deleted", onDone: () => router.push("/collections") });
-  const respond = useAction((accept: boolean) => api(`/collections/${id}/invite`, { body: { accept } }), { invalidate: inv, success: (a) => (a ? "You're now a collaborator" : "Invitation declined") });
   const note = useAction((v: { gameId: number; note: string | null }) => api(`/collections/${id}/items/${v.gameId}`, { method: "PATCH", body: { note: v.note } }), { invalidate: inv, success: "Note saved" });
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
   if (q.isLoading) return <div className="mx-auto max-w-[1400px] space-y-4"><Skeleton className="h-32" /><Skeleton className="h-64" /></div>;
   if (q.error) return <div className="mx-auto max-w-xl py-10"><ErrorState error={q.error} /></div>;
   const c = q.data!;
-  const shareUrl = c.visibility === "unlisted" && c.shareToken ? `${location.origin}/c/${c.shareToken}` : `${location.origin}/collections/${c.id}`;
   const onDragEnd = (ev: DragEndEvent) => {
     if (!ev.over || ev.active.id === ev.over.id) return;
     const from = items.findIndex((i) => i.game.id === ev.active.id);
@@ -79,39 +71,26 @@ function Inner() {
 
   return (
     <div className="mx-auto max-w-[1400px]">
-      {c.viewer.inviteStatus === "invited" && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm">
-          <span><b className="font-medium">{c.owner.displayName}</b> invited you to edit this collection.</span>
-          <div className="flex gap-2"><Button size="sm" variant="ghost" onClick={() => respond.mutate(false)}>Decline</Button><Button size="sm" variant="primary" onClick={() => respond.mutate(true)}>Accept</Button></div>
-        </div>
-      )}
       <header className="mb-8">
         <div className="flex flex-wrap items-center gap-2 text-xs text-subtle">
           <Link href="/collections" className="hover:text-fg">Collections</Link> <span>/</span>
-          {c.visibility !== "public" && <Badge><Lock className="size-3" /> {c.visibility}</Badge>}
           {c.ranked && <Badge tone="accent">Ranked</Badge>}
         </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight md:text-3xl">{c.title}</h1>
         {c.description && <RichText text={c.description} className="mt-2 max-w-3xl" />}
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Link href={`/u/${c.owner.username}`} className="flex items-center gap-2 text-sm"><Avatar user={c.owner} size={24} /> <span className="font-medium">{c.owner.displayName}</span></Link>
+          <Link href={"/profile"} className="flex items-center gap-2 text-sm"><Avatar user={c.owner} size={24} /> <span className="font-medium">{c.owner.displayName}</span></Link>
           {c.collaborators.filter((x) => x.status === "accepted").map((x) => (
-            <Link key={x.user.id} href={`/u/${x.user.username}`} title={`Collaborator: ${x.user.displayName}`}><Avatar user={x.user} size={22} /></Link>
+            <Link key={x.user.id} href={"/profile"} title={`Collaborator: ${x.user.displayName}`}><Avatar user={x.user} size={22} /></Link>
           ))}
           <span className="text-xs text-subtle">{items.length} games · updated {timeAgo(c.updatedAt)}</span>
           <div className="ml-auto flex flex-wrap gap-2">
-            <Button size="sm" aria-pressed={c.viewer.liked} disabled={!me || like.isPending} onClick={() => like.mutate(!c.viewer.liked)}><Heart className={cn("size-4", c.viewer.liked && "fill-accent text-accent")} /> {c.likeCount}</Button>
-            {!c.isOwner && <Button size="sm" aria-pressed={c.viewer.bookmarked} disabled={!me} onClick={() => bookmark.mutate(!c.viewer.bookmarked)}><Bookmark className={cn("size-4", c.viewer.bookmarked && "fill-accent text-accent")} /> {c.viewer.bookmarked ? "Bookmarked" : "Bookmark"}</Button>}
-            {c.visibility !== "private" && <Button size="sm" onClick={() => { navigator.clipboard.writeText(shareUrl); toast.success("Share link copied"); }}><Link2 className="size-4" /> Share</Button>}
             {c.canEdit && <Button size="sm" variant="primary" onClick={() => setAdding(true)}><Plus className="size-4" /> Add games</Button>}
             <Menu>
               <MenuTrigger asChild><Button size="icon-sm" aria-label="More"><MoreHorizontal className="size-4" /></Button></MenuTrigger>
               <MenuContent>
                 {c.isOwner && <MenuItem onSelect={() => setEditing(true)}><Pencil className="size-4 text-subtle" /> Edit details</MenuItem>}
-                {c.isOwner && <MenuItem onSelect={() => setPeople(true)}><UserPlus className="size-4 text-subtle" /> Collaborators</MenuItem>}
-                {!c.isOwner && c.canEdit && <MenuItem onSelect={() => respond.mutate(false)}><X className="size-4 text-subtle" /> Leave collaboration</MenuItem>}
                 {c.isOwner && <MenuItem className="text-red-400" onSelect={async () => (await confirm({ title: "Delete this collection?", description: "This can't be undone.", confirmLabel: "Delete", danger: true })) && del.mutate(undefined)}><Trash2 className="size-4" /> Delete collection</MenuItem>}
-                {me && !c.isOwner && <MenuItem onSelect={() => setReport(true)}><Flag className="size-4 text-subtle" /> Report</MenuItem>}
               </MenuContent>
             </Menu>
           </div>
@@ -133,12 +112,6 @@ function Inner() {
       )}
       {c.canEdit && items.length > 1 && <p className="mt-4 text-xs text-subtle">Drag games by the handle to reorder{c.ranked ? " your ranking" : ""}.</p>}
 
-      {c.visibility !== "private" && (
-        <section className="mt-12 max-w-3xl">
-          <h2 className="mb-4 flex items-center gap-2 text-[15px] font-semibold"><MessageCircle className="size-4" /> Comments</h2>
-          <Comments type="collection" id={c.id} />
-        </section>
-      )}
 
       {adding && (
         <Dialog open onOpenChange={setAdding} title="Add games" description={c.title} footer={<Button onClick={() => setAdding(false)}>Done</Button>}>
@@ -146,8 +119,6 @@ function Inner() {
         </Dialog>
       )}
       {editing && <EditDialog c={c} onClose={() => setEditing(false)} />}
-      {people && <PeopleDialog c={c} onClose={() => setPeople(false)} />}
-      {report && <ReportDialog target={{ type: "collection", id: c.id, label: "collection" }} onClose={() => setReport(false)} />}
     </div>
   );
 }
@@ -192,51 +163,7 @@ function EditDialog({ c, onClose }: { c: Collection; onClose: () => void }) {
             {c.items.map((i) => <option key={i.game.id} value={i.game.id}>{i.game.name}</option>)}
           </Select>
         </Field>
-        <Field label="Visibility" hint="Unlisted: anyone with the link can view. Private: only you and collaborators.">
-          <Select value={f.visibility} onChange={(e) => setF({ ...f, visibility: e.target.value as Collection["visibility"] })}>
-            <option value="public">Public</option>
-            <option value="unlisted">Unlisted</option>
-            <option value="private">Private</option>
-          </Select>
-        </Field>
         <Switch checked={f.ranked} onCheckedChange={(v) => setF({ ...f, ranked: v })} label="Ranked list" />
-      </div>
-    </Dialog>
-  );
-}
-
-function PeopleDialog({ c, onClose }: { c: Collection; onClose: () => void }) {
-  const [username, setUsername] = React.useState("");
-  const friends = useQuery({ queryKey: ["friends"], queryFn: () => api<{ friends: { user: { username: string; displayName: string; avatarUrl: string | null } }[] }>("/friends") });
-  const invite = useAction((u: string) => api(`/collections/${c.id}/collaborators`, { body: { username: u } }), { invalidate: [["collection"]], success: (u) => `Invited ${u}`, onDone: () => setUsername("") });
-  const remove = useAction((uid: string) => api(`/collections/${c.id}/collaborators/${uid}`, { method: "DELETE" }), { invalidate: [["collection"]], success: "Collaborator removed" });
-  const already = new Set(c.collaborators.map((x) => x.user.username));
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title="Collaborators" description="Friends you invite can add, remove and reorder games." footer={<Button onClick={onClose}>Done</Button>}>
-      <div className="space-y-5">
-        {c.collaborators.length > 0 && (
-          <ul className="space-y-2">
-            {c.collaborators.map((x) => (
-              <li key={x.user.id} className="flex items-center gap-3">
-                <Avatar user={x.user} size={28} />
-                <span className="flex-1 text-sm">{x.user.displayName} <span className="text-xs text-subtle">{x.status === "invited" ? "· invited" : ""}</span></span>
-                <Button size="sm" variant="ghost" onClick={() => remove.mutate(x.user.id)}>Remove</Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div>
-          <div className="mb-2 text-[13px] font-medium">Invite a friend</div>
-          {friends.data?.friends.length ? (
-            <div className="flex gap-2">
-              <Select value={username} onChange={(e) => setUsername(e.target.value)}>
-                <option value="">Choose a friend…</option>
-                {friends.data.friends.filter((f) => !already.has(f.user.username)).map((f) => <option key={f.user.username} value={f.user.username}>{f.user.displayName} (@{f.user.username})</option>)}
-              </Select>
-              <Button variant="primary" disabled={!username} loading={invite.isPending} onClick={() => invite.mutate(username)}><Users className="size-4" /> Invite</Button>
-            </div>
-          ) : <p className="text-sm text-muted">Only friends can collaborate. <Link href="/friends?tab=find" className="text-accent">Find friends</Link>.</p>}
-        </div>
       </div>
     </Dialog>
   );

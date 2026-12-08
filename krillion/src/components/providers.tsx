@@ -4,7 +4,7 @@ import * as React from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
 import { Toaster } from "sonner";
-import { ApiError, api, type Me } from "@/lib/client";
+import { ApiError, api } from "@/lib/client";
 import { GameDialogsProvider } from "./game-dialogs";
 import { ConfirmProvider, TipProvider } from "./ui";
 
@@ -35,17 +35,22 @@ export const DEFAULT_PREFS: ClientPrefs = {
 const PrefsCtx = React.createContext<ClientPrefs>(DEFAULT_PREFS);
 export const usePrefs = () => React.useContext(PrefsCtx);
 
-/** Applies appearance preferences (theme, accent, density, motion) to <html>. */
-function PrefsApplier({ initial, children }: { initial: ClientPrefs; children: React.ReactNode }) {
+/** Loads appearance preferences from the local database and applies them to <html>. */
+function PrefsApplier({ children }: { children: React.ReactNode }) {
   const q = useQuery({
     queryKey: ["prefs"],
-    queryFn: async () => ({ ...DEFAULT_PREFS, ...((await api<{ prefs: Partial<ClientPrefs> }>("/me/prefs")).prefs) }),
-    initialData: initial,
-    staleTime: 60_000,
-    enabled: false,
+    queryFn: async () => {
+      try {
+        return { ...DEFAULT_PREFS, ...((await api<{ prefs: Partial<ClientPrefs> }>("/me/prefs")).prefs) };
+      } catch {
+        return DEFAULT_PREFS; // no profile yet
+      }
+    },
+    staleTime: Infinity,
   });
-  const p = q.data ?? initial;
+  const p = q.data ?? DEFAULT_PREFS;
   React.useEffect(() => {
+    if (!q.data) return;
     const html = document.documentElement;
     const apply = () => {
       const dark = p.theme === "system" ? window.matchMedia("(prefers-color-scheme: dark)").matches : p.theme === "dark";
@@ -57,14 +62,14 @@ function PrefsApplier({ initial, children }: { initial: ClientPrefs; children: R
     html.dataset.reducedMotion = String(p.reducedMotion);
     html.dataset.cardSize = p.cardSize;
     try {
-      localStorage.setItem("kr-theme", p.theme);
+      localStorage.setItem("kr-appearance", JSON.stringify({ theme: p.theme, accent: p.accent, compact: p.compact, reducedMotion: p.reducedMotion, cardSize: p.cardSize }));
     } catch {}
     if (p.theme === "system") {
       const mq = window.matchMedia("(prefers-color-scheme: dark)");
       mq.addEventListener("change", apply);
       return () => mq.removeEventListener("change", apply);
     }
-  }, [p]);
+  }, [p, q.data]);
   return (
     <PrefsCtx.Provider value={p}>
       <MotionConfig reducedMotion={p.reducedMotion ? "always" : "user"}>{children}</MotionConfig>
@@ -72,7 +77,7 @@ function PrefsApplier({ initial, children }: { initial: ClientPrefs; children: R
   );
 }
 
-export function Providers({ children, me, prefs, rawgConfigured }: { children: React.ReactNode; me: Me | null; prefs: ClientPrefs; rawgConfigured: boolean }) {
+export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = React.useState(
     () =>
       new QueryClient({
@@ -85,11 +90,9 @@ export function Providers({ children, me, prefs, rawgConfigured }: { children: R
         },
       }),
   );
-  // Seed the session so the first render already knows who is signed in.
-  React.useState(() => client.setQueryData(["me"], { user: me, rawgConfigured }));
   return (
     <QueryClientProvider client={client}>
-      <PrefsApplier initial={prefs}>
+      <PrefsApplier>
         <TipProvider>
           <ConfirmProvider>
             <GameDialogsProvider>{children}</GameDialogsProvider>
@@ -98,7 +101,7 @@ export function Providers({ children, me, prefs, rawgConfigured }: { children: R
       </PrefsApplier>
       <Toaster
         position="bottom-right"
-        theme={prefs.theme === "light" ? "light" : "dark"}
+        theme="system"
         toastOptions={{ className: "!bg-bg-2 !border-line !text-fg !rounded-xl !text-[13px]" }}
         offset={{ bottom: 80 }}
         mobileOffset={{ bottom: 76 }}

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { HOME_SECTIONS } from "@/lib/types";
-import { destroyAllSessions, hashPassword, verifyPassword } from "./auth";
 import { cardsByIds } from "./catalog";
 import { one, sql } from "./db";
 import { bad, notFound } from "./http";
@@ -83,17 +82,18 @@ export async function getProfile(username: string, viewerId: string | null) {
 export const profileSchema = z.object({
   displayName: z.string().trim().max(40).optional(),
   bio: z.string().max(600).optional(),
-  avatarUrl: z.string().max(300).nullable().optional(),
-  bannerUrl: z.string().max(300).nullable().optional(),
+  avatarUrl: z.string().max(1_500_000).nullable().optional(),
+  bannerUrl: z.string().max(3_000_000).nullable().optional(),
   accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
   profileTheme: z.enum(["default", "midnight", "ember", "forest", "ocean"]).optional(),
   favoriteGameIds: z.array(z.number().int()).max(10).optional(),
 });
 
-const localUpload = (s: string | null | undefined) => s == null || /^\/api\/uploads\/[0-9a-f-]{36}$/.test(s);
+// Images are stored inline as data URLs (resized in the browser before saving).
+const localUpload = (s: string | null | undefined) => s == null || /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s);
 
 export async function updateProfile(userId: string, p: z.infer<typeof profileSchema>) {
-  if (!localUpload(p.avatarUrl) || !localUpload(p.bannerUrl)) throw bad("Images must be uploaded through Krillion.");
+  if (!localUpload(p.avatarUrl) || !localUpload(p.bannerUrl)) throw bad("Images must be PNG, JPEG, WebP or GIF.");
   const map: Record<string, string> = {
     displayName: "display_name",
     bio: "bio",
@@ -190,33 +190,6 @@ export async function changeUsername(userId: string, username: string) {
   const taken = await one(`select 1 from users where lower(username) = lower($1) and id <> $2`, [username, userId]);
   if (taken) throw bad("That username is taken.");
   await sql(`update users set username = $2 where id = $1`, [userId, username]);
-}
-
-export async function changeEmail(userId: string, email: string, password: string) {
-  const u = await one<{ password_hash: string }>(`select password_hash from users where id = $1`, [userId]);
-  if (!u || !(await verifyPassword(password, u.password_hash))) throw bad("Your current password is incorrect.");
-  const taken = await one(`select 1 from users where lower(email) = lower($1) and id <> $2`, [email, userId]);
-  if (taken) throw bad("That email is already in use.");
-  await sql(`update users set email = $2 where id = $1`, [userId, email.trim()]);
-}
-
-export async function changePassword(userId: string, current: string, next: string) {
-  const u = await one<{ password_hash: string }>(`select password_hash from users where id = $1`, [userId]);
-  if (!u || !(await verifyPassword(current, u.password_hash))) throw bad("Your current password is incorrect.");
-  await sql(`update users set password_hash = $2 where id = $1`, [userId, await hashPassword(next)]);
-  await destroyAllSessions(userId);
-}
-
-export async function deleteAccount(userId: string, password: string) {
-  const u = await one<{ password_hash: string; role: string }>(`select password_hash, role from users where id = $1`, [userId]);
-  if (!u || !(await verifyPassword(password, u.password_hash))) throw bad("Your password is incorrect.");
-  if (u.role === "admin") {
-    const admins = await one<{ n: number }>(`select count(*) as n from users where role = 'admin' and status = 'active'`);
-    if ((admins?.n ?? 0) <= 1) throw bad("You're the only administrator. Promote someone else before deleting your account.");
-  }
-  await sql(`delete from comments where user_id = $1`, [userId]);
-  await sql(`delete from likes where user_id = $1`, [userId]);
-  await sql(`delete from users where id = $1`, [userId]);
 }
 
 export async function exportAllData(userId: string) {

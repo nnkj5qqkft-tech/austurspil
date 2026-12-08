@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { GameCard, MyGameState } from "./types";
+import { withBase } from "./utils";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string) {
@@ -10,22 +11,37 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`/api${path}`, {
-      method: opts.method ?? (opts.body || opts.form ? "POST" : "GET"),
-      headers: opts.body !== undefined ? { "Content-Type": "application/json" } : undefined,
-      body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
-      credentials: "same-origin",
-    });
-  } catch {
-    throw new ApiError(0, typeof navigator !== "undefined" && !navigator.onLine ? "You're offline. Check your connection and try again." : "Couldn't reach Krillion. Please try again.", "NETWORK");
-  }
+/**
+ * Calls Krillion's data layer, which runs inside this browser tab (PostgreSQL in IndexedDB).
+ * Same JSON contract as an HTTP API, so pages don't care where it runs.
+ */
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+  const { router } = await import("@/server/api");
+  const method = opts.method ?? (opts.body !== undefined ? "POST" : "GET");
+  const req = new Request(`http://krillion.local/api${path}`, {
+    method,
+    headers: opts.body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+  });
+  const res = await router.handle(req);
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  const ct = res.headers.get("Content-Type") ?? "";
+  const data = text && ct.includes("json") ? JSON.parse(text) : text;
   if (!res.ok) throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`, data?.code);
   return data as T;
+}
+
+/** Runs an export endpoint and saves the result as a file. */
+export async function download(path: string, filename: string) {
+  const { router } = await import("@/server/api");
+  const res = await router.handle(new Request(`http://krillion.local/api${path}`));
+  if (!res.ok) throw new ApiError(res.status, "Export failed");
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export interface Me {
@@ -71,7 +87,7 @@ export function useAction<V>(fn: (v: V) => Promise<unknown>, opts: { invalidate?
     },
     onError: (e) => {
       if (e instanceof ApiError && e.code === "UNAUTHENTICATED") {
-        toast.error("Sign in to do that.", { action: { label: "Sign in", onClick: () => (window.location.href = `/login?next=${encodeURIComponent(location.pathname)}`) } });
+        toast.error("Set up your profile first.", { action: { label: "Set up", onClick: () => (window.location.href = withBase("/onboarding")) } });
       } else toast.error(errMsg(e));
     },
   });

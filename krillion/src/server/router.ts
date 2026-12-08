@@ -1,10 +1,13 @@
-import { NextResponse, type NextRequest } from "next/server";
+/**
+ * In-browser API router. The UI calls api("/path") and this dispatches to the data layer
+ * directly — no network, no server. Responses keep the same JSON shapes the UI expects.
+ */
 import { getSessionUser, type SessionUser } from "./auth";
 import { errorResponse, forbidden, HttpError } from "./http";
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export interface Ctx {
-  req: NextRequest;
+  req: Request;
   params: Record<string, string>;
   user: SessionUser | null;
   q: URLSearchParams;
@@ -31,20 +34,11 @@ export class Router {
   get(path: string, h: (c: Ctx) => Promise<unknown>) {
     return this.add("GET", path, h);
   }
-  /** Public route with any method (used for login/register/logout). */
   open(method: Method, path: string, h: (c: Ctx) => Promise<unknown>) {
     return this.add(method, path, h);
   }
-  /** Authenticated routes. */
   authed(method: Method, path: string, h: (c: AuthedCtx) => Promise<unknown>) {
     return this.add(method, path, h as Handler, { auth: true });
-  }
-  admin(method: Method, path: string, h: (c: AuthedCtx) => Promise<unknown>, role: "moderator" | "admin" = "admin") {
-    return this.add(method, path, h as Handler, { auth: true, role });
-  }
-  merge(other: Router) {
-    this.routes.push(...other.routes);
-    return this;
   }
 
   private match(method: string, segs: string[]) {
@@ -71,38 +65,23 @@ export class Router {
     return methodMismatch ? "method" : null;
   }
 
-  async handle(req: NextRequest, segs: string[]) {
+  async handle(req: Request): Promise<Response> {
     try {
+      const url = new URL(req.url);
+      const segs = url.pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
       const m = this.match(req.method, segs);
       if (m === null) throw new HttpError(404, "Unknown API endpoint.", "NOT_FOUND");
       if (m === "method") throw new HttpError(405, "Method not allowed.", "METHOD");
-      if (req.method !== "GET") {
-        const origin = req.headers.get("origin");
-        const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-        const okOrigin = origin ? safeHost(origin) === host : req.headers.get("sec-fetch-site") !== "cross-site";
-        if (!okOrigin) throw new HttpError(403, "Cross-site request blocked.", "CSRF");
-      }
       const user = await getSessionUser();
       const { route, params } = m;
-      if ((route.auth || route.role) && !user) throw new HttpError(401, "Please sign in to continue.", "UNAUTHENTICATED");
-      if (route.role && user) {
-        const ok = route.role === "moderator" ? user.role !== "user" : user.role === "admin";
-        if (!ok) throw forbidden();
-      }
-      const out = await route.handler({ req, params, user, q: req.nextUrl.searchParams });
+      if ((route.auth || route.role) && !user) throw new HttpError(401, "Set up your profile to continue.", "UNAUTHENTICATED");
+      if (route.role && user?.role !== "admin") throw forbidden();
+      const out = await route.handler({ req, params, user, q: url.searchParams });
       if (out instanceof Response) return out;
-      return NextResponse.json(out ?? { ok: true }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json(out ?? { ok: true });
     } catch (e) {
       return errorResponse(e);
     }
-  }
-}
-
-function safeHost(origin: string) {
-  try {
-    return new URL(origin).host;
-  } catch {
-    return null;
   }
 }
 

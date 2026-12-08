@@ -1,9 +1,15 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
+// Krillion is a fully static site: all data lives in the browser (PGlite in IndexedDB).
+// NEXT_PUBLIC_BASE_PATH sets the sub-path it's served from, e.g. /austurspil/krillion on GitHub Pages.
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+
 const nextConfig: NextConfig = {
-  // PGlite (embedded Postgres) and pg ship native/wasm assets; keep them out of the bundle.
-  serverExternalPackages: ["@electric-sql/pglite", "pg"],
+  output: "export",
+  basePath: basePath || undefined,
+  trailingSlash: true,
+  images: { unoptimized: true },
   turbopack: {
     // This app lives inside a repo that has its own lockfile and PostCSS config; pin the root here.
     root: path.resolve(__dirname),
@@ -13,18 +19,6 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
-  },
-  async headers() {
-    return [
-      {
-        source: "/(.*)",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-Frame-Options", value: "DENY" },
-        ],
-      },
-    ];
   },
 };
 

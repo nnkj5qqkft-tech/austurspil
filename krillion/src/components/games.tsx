@@ -7,7 +7,7 @@ import { Bookmark, Check, ChevronLeft, ChevronRight, Eye, FolderPlus, Gamepad2, 
 import { useGameActions, useLibraryIndex, useMe } from "@/lib/client";
 import { LIBRARY_STATUSES, statusLabel, type GameCard as Game, type MyGameState } from "@/lib/types";
 import { PARENT_LABELS } from "@/lib/platforms";
-import { cn, year } from "@/lib/utils";
+import { cn, year, withBase } from "@/lib/utils";
 import { useGameDialogs } from "./game-dialogs";
 import { usePrefs } from "./providers";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Skeleton, Tip, menuItemCls } from "./ui";
@@ -75,7 +75,7 @@ function GameMenuItems({ game, state, Item }: { game: Game; state?: MyGameState;
   const a = useGameActions();
   const d = useGameDialogs();
   const { me } = useMe();
-  const need = (fn: () => void) => () => (me ? fn() : (window.location.href = `/login?next=${encodeURIComponent(location.pathname)}`));
+  const need = (fn: () => void) => () => (me ? fn() : (window.location.href = withBase("/onboarding")));
   return (
     <>
       <Item onSelect={need(() => d.editEntry(game))}>
@@ -96,7 +96,7 @@ function GameMenuItems({ game, state, Item }: { game: Game; state?: MyGameState;
       <Item onSelect={need(() => d.addToCollection(game))}>
         <FolderPlus className="size-4 text-subtle" /> Add to collection…
       </Item>
-      <Item onSelect={() => (window.location.href = `/games/${game.slug}`)}>
+      <Item onSelect={() => (window.location.href = withBase(`/game?slug=${game.slug}`))}>
         <Eye className="size-4 text-subtle" /> View details
       </Item>
     </>
@@ -124,7 +124,7 @@ export function GameCard({ game, variant = "grid", priority, footer }: { game: G
   const need = (fn: () => void) => (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!me) window.location.href = `/login?next=${encodeURIComponent(location.pathname)}`;
+    if (!me) window.location.href = withBase("/onboarding");
     else fn();
   };
 
@@ -174,7 +174,7 @@ export function GameCard({ game, variant = "grid", priority, footer }: { game: G
           <MenuSeparator />
           <MenuLabel>Set status</MenuLabel>
           {LIBRARY_STATUSES.map((s) => (
-            <MenuItem key={s.value} onSelect={() => (me ? a.setStatus.mutate({ game, status: s.value }) : (window.location.href = "/login"))}>
+            <MenuItem key={s.value} onSelect={() => (me ? a.setStatus.mutate({ game, status: s.value }) : (window.location.href = withBase("/onboarding")))}>
               <span className={cn("size-1.5 rounded-full", state?.status === s.value ? "bg-accent" : "bg-transparent")} />
               {s.label}
             </MenuItem>
@@ -187,7 +187,7 @@ export function GameCard({ game, variant = "grid", priority, footer }: { game: G
   let body: React.ReactNode;
   if (variant === "list") {
     body = (
-      <Link href={`/games/${game.slug}`} className="group flex items-center gap-4 rounded-xl border border-transparent p-2 transition-colors hover:border-line hover:bg-card">
+      <Link href={`/game?slug=${game.slug}`} className="group flex items-center gap-4 rounded-xl border border-transparent p-2 transition-colors hover:border-line hover:bg-card">
         <div className="relative aspect-[16/9] w-28 shrink-0 overflow-hidden rounded-lg bg-card sm:w-36">{img}</div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -219,7 +219,7 @@ export function GameCard({ game, variant = "grid", priority, footer }: { game: G
   } else {
     body = (
       <div className="group relative">
-        <Link href={`/games/${game.slug}`} className="block rounded-xl focus-visible:outline-offset-4">
+        <Link href={`/game?slug=${game.slug}`} className="block rounded-xl focus-visible:outline-offset-4">
           <div className={cn("relative overflow-hidden rounded-xl border border-line bg-card shadow-card", variant === "compact" ? "aspect-[3/4]" : "aspect-[16/10]")}>
             {img}
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/0 to-black/0 opacity-80 transition-opacity group-hover:opacity-100" />

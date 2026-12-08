@@ -6,7 +6,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 process.env.PGLITE_DIR = "memory://";
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, set() {}, delete() {} }) }));
 
 const { sql, one } = await import("@/server/db");
 const auth = await import("@/server/auth");
@@ -24,7 +23,7 @@ let alice: string, bob: string, carol: string;
 let g1: number, g2: number, g3: number;
 
 async function user(name: string) {
-  const u = await one<{ id: string }>(`insert into users (email, username, password_hash) values ($1, $2, $3) returning id`, [`${name}@example.test`, name, await auth.hashPassword("correct horse battery")]);
+  const u = await one<{ id: string }>(`insert into users (email, username, password_hash) values ($1, $2, $3) returning id`, [`${name}@example.test`, name, "local"]);
   await sql(`insert into user_profiles (user_id, display_name) values ($1, $2)`, [u!.id, name]);
   await sql(`insert into user_preferences (user_id) values ($1)`, [u!.id]);
   return u!.id;
@@ -51,12 +50,11 @@ beforeAll(async () => {
   g3 = await game(9003, "Fixture Saga", 5, null);
 });
 
-describe("auth", () => {
-  it("hashes and verifies passwords", async () => {
-    const h = await auth.hashPassword("hunter2hunter2");
-    expect(h.startsWith("scrypt$")).toBe(true);
-    expect(await auth.verifyPassword("hunter2hunter2", h)).toBe(true);
-    expect(await auth.verifyPassword("wrong-password", h)).toBe(false);
+describe("local profile", () => {
+  it("treats the first profile as the signed-in user", async () => {
+    const me = await auth.getSessionUser();
+    expect(me?.username).toBe("alice");
+    await expect(auth.createLocalUser("someone_else")).rejects.toThrow(/already exists/);
   });
 });
 

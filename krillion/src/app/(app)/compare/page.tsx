@@ -54,15 +54,11 @@ function Inner() {
     ["Publishers", (g) => (g.publishers.length ? g.publishers.map((d) => d.name).join(", ") : NA)],
     ["Game modes", (g) => { const m = g.tags.filter((t) => MODES.has(t.slug)); return m.length ? m.map((t) => t.name).join(", ") : NA; }],
     ["Average playtime", (g) => (g.playtime ? `${g.playtime} hours` : NA)],
-    ["Price (Steam, US)", (g) => (g.steam ? (g.steam.isFree ? "Free" : g.steam.price?.final ?? NA) : NA)],
-    ["Controller support", (g) => (g.steam?.controllerSupport ? (g.steam.controllerSupport === "full" ? "Full" : "Partial") : NA)],
-    ["Accessibility (Steam)", (g) => (g.steam?.accessibility.length ? g.steam.accessibility.join(", ") : NA)],
-    ["Languages (Steam)", (g) => (g.steam?.languages.length ? `${g.steam.languages.length} languages` : NA)],
-    ["PC minimum requirements", (g) => { const r = g.steam?.requirements.minimum ?? g.platformDetails.find((p) => p.slug === "pc")?.requirements?.minimum; return r ? <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap font-sans text-xs leading-relaxed">{r.replace(/^Minimum:\s*/i, "")}</pre> : NA; }],
+    ["PC minimum requirements", (g) => { const r = g.platformDetails.find((p) => p.slug === "pc")?.requirements?.minimum; return r ? <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap font-sans text-xs leading-relaxed">{r.replace(/<[^>]+>/g, "").replace(/^Minimum:\s*/i, "")}</pre> : NA; }],
   ];
   return (
     <div className="mx-auto max-w-[1400px]">
-      <PageHeader title="Compare games" description="Put up to four games side by side. Prices and accessibility come from Steam when the game is sold there." actions={slugs.length < 4 && <Button variant="primary" size="sm" onClick={() => setAdding(true)}><Plus className="size-4" /> Add game</Button>} />
+      <PageHeader title="Compare games" description="Put up to four games side by side." actions={slugs.length < 4 && <Button variant="primary" size="sm" onClick={() => setAdding(true)}><Plus className="size-4" /> Add game</Button>} />
       {!slugs.length ? (
         <EmptyState icon={Scale} title="Nothing to compare yet" action={<Button variant="primary" onClick={() => setAdding(true)}><Plus className="size-4" /> Add a game</Button>}>Add games here, or use “Add to comparison” on any game page.</EmptyState>
       ) : q.error ? <ErrorState error={q.error} /> : q.isLoading ? <Skeleton className="h-[600px]" /> : (
@@ -78,7 +74,7 @@ function Inner() {
                       {g.image ? <img src={g.image} alt="" className="aspect-video w-full rounded-lg object-cover" /> : <div className="aspect-video rounded-lg bg-card" />}
                       <button onClick={() => set(slugs.filter((s) => s !== g.slug))} aria-label={`Remove ${g.name}`} className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-md bg-black/60 text-white hover:bg-black/80"><X className="size-3.5" /></button>
                     </div>
-                    <Link href={`/games/${g.slug}`} className="mt-2 block text-sm font-semibold hover:text-accent">{g.name}</Link>
+                    <Link href={`/game?slug=${g.slug}`} className="mt-2 block text-sm font-semibold hover:text-accent">{g.name}</Link>
                   </th>
                 ))}
               </tr>

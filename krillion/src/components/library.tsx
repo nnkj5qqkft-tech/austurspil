@@ -6,9 +6,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { BookmarkPlus, CheckSquare, Download, Grid3x3, Heart, LayoutGrid, Library as LibraryIcon, List, Pencil, Plus, Square, Star, Table2, Timer, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { api, LIBRARY_KEYS, useAction, useMe } from "@/lib/client";
+import { api, download, LIBRARY_KEYS, useAction, useMe } from "@/lib/client";
 import { LIBRARY_STATUSES, statusLabel, type LibraryEntry } from "@/lib/types";
-import { cn, downloadUrl, fmtRating, formatDate } from "@/lib/utils";
+import { cn, fmtRating, formatDate } from "@/lib/utils";
 import { SignInPrompt, useGameDialogs } from "./game-dialogs";
 import { GameCard, GameCardSkeleton, StatusPill } from "./games";
 import { usePrefs } from "./providers";
@@ -58,7 +58,7 @@ export function LibraryPage({ title, description, fixedStatus }: { title: string
   const counts = q.data?.counts ?? {};
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const toggle = (id: number) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const exportAs = (fmt: "csv" | "json") => downloadUrl(`/api/me/library/export?format=${fmt}`);
+  const exportAs = (fmt: "csv" | "json") => download(`/me/library/export?format=${fmt}`, `krillion-library-${new Date().toISOString().slice(0, 10)}.${fmt}`);
   const saveView = () => {
     const name = window.prompt("Name this view (e.g. “Switch games I'm playing”)");
     if (!name) return;
@@ -229,7 +229,7 @@ function LibraryTable({ entries, selecting, selected, toggle }: { entries: Libra
             <tr key={e.id} className="hover:bg-card">
               {selecting && <td className="px-3"><input type="checkbox" checked={selected.has(e.gameId)} onChange={() => toggle(e.gameId)} aria-label={`Select ${e.game.name}`} className="accent-[var(--accent)]" /></td>}
               <td className="px-3 py-2">
-                <Link href={`/games/${e.game.slug}`} className="flex items-center gap-3 hover:text-accent">
+                <Link href={`/game?slug=${e.game.slug}`} className="flex items-center gap-3 hover:text-accent">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {e.game.image ? <img src={e.game.image} alt="" className="h-8 w-14 rounded object-cover" loading="lazy" /> : <span className="h-8 w-14 rounded bg-card" />}
                   <span className="font-medium">{e.game.name}</span>

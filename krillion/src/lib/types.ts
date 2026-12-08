@@ -92,7 +92,6 @@ export interface PublicUser {
 export const HOME_SECTIONS = [
   { key: "continue", label: "Continue Playing" },
   { key: "trending", label: "Trending Right Now" },
-  { key: "popular_week", label: "Popular This Week" },
   { key: "recommended", label: "Recommended For You" },
   { key: "recent", label: "Recently Released" },
   { key: "coming", label: "Coming Soon" },
@@ -100,8 +99,5 @@ export const HOME_SECTIONS = [
   { key: "hidden_gems", label: "Hidden Gems" },
   { key: "top_rated", label: "Top Rated of All Time" },
   { key: "indie", label: "Popular Indie Games" },
-  { key: "recent_reviews", label: "Recently Reviewed" },
-  { key: "friend_activity", label: "Friend Activity" },
-  { key: "community_collections", label: "Featured Community Collections" },
 ] as const;
 export type HomeSectionKey = (typeof HOME_SECTIONS)[number]["key"];

@@ -133,10 +133,10 @@ export function Comments({ type, id, onCount }: { type: "review" | "post" | "col
     <div className="space-y-4">
       {q.data?.map((c) => (
         <div key={c.id} className="group flex gap-3">
-          <Link href={`/u/${c.user.username}`}><Avatar user={c.user} size={28} /></Link>
+          <Link href={"/profile"}><Avatar user={c.user} size={28} /></Link>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-xs">
-              <Link href={`/u/${c.user.username}`} className="font-medium text-fg hover:text-accent">{c.user.displayName}</Link>
+              <Link href={"/profile"} className="font-medium text-fg hover:text-accent">{c.user.displayName}</Link>
               <span className="text-subtle">{timeAgo(c.createdAt)}</span>
               {me && (
                 <Menu>
@@ -221,19 +221,19 @@ export function ReviewCard({ review, showGame, compact, expanded: initiallyExpan
   return (
     <article className={cn("rounded-xl border border-line bg-card p-4", compact && "h-full")}>
       <header className="flex items-center gap-3">
-        <Link href={`/u/${review.author.username}`}><Avatar user={review.author} size={compact ? 28 : 34} /></Link>
+        <Link href={"/profile"}><Avatar user={review.author} size={compact ? 28 : 34} /></Link>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 text-[13px]">
-            <Link href={`/u/${review.author.username}`} className="font-medium text-fg hover:text-accent">{review.author.displayName}</Link>
+            <Link href={"/profile"} className="font-medium text-fg hover:text-accent">{review.author.displayName}</Link>
             {showGame && g && (
               <>
                 <span className="text-subtle">on</span>
-                <Link href={`/games/${g.slug}`} className="truncate font-medium text-fg hover:text-accent">{g.name}</Link>
+                <Link href={`/game?slug=${g.slug}`} className="truncate font-medium text-fg hover:text-accent">{g.name}</Link>
               </>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-subtle">
-            {review.publishedAt ? <Link href={`/reviews/${review.id}`} className="hover:text-fg">{timeAgo(review.publishedAt)}</Link> : <span>Draft</span>}
+            {review.publishedAt ? <span>{timeAgo(review.publishedAt)}</span> : <span>Draft</span>}
             {review.platformName && <span>· {review.platformName}</span>}
             {review.playtimeHours != null && <span>· {review.playtimeHours}h played</span>}
           </div>
@@ -265,30 +265,11 @@ export function ReviewCard({ review, showGame, compact, expanded: initiallyExpan
           <button onClick={() => setExpanded(true)} className="mt-1 text-xs font-medium text-accent">Read more</button>
         )}
       </div>
-      {!compact && (
-        <footer className="mt-4 flex items-center gap-1 text-xs">
-          <button
-            disabled={!me || me.id === review.author.id || vote.isPending}
-            onClick={() => vote.mutate(!voted)}
-            aria-pressed={voted}
-            className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 font-medium transition-colors disabled:opacity-60", voted ? "bg-accent-soft text-accent" : "text-muted hover:bg-bg-2 hover:text-fg")}
-            title={!me ? "Sign in to vote" : me.id === review.author.id ? "You can't vote on your own review" : "Mark as helpful"}
-          >
-            <ThumbsUp className="size-3.5" /> Helpful{count > 0 && ` · ${count}`}
-          </button>
-          <button onClick={() => setComments((c) => !c)} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 font-medium text-muted hover:bg-bg-2 hover:text-fg">
-            <MessageCircle className="size-3.5" /> {review.commentCount > 0 ? review.commentCount : ""} Comments
-          </button>
-          {review.hasSpoilers && revealed && (
-            <button onClick={() => setRevealed(false)} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-muted hover:text-fg"><Eye className="size-3.5" /> Hide spoilers</button>
-          )}
-          {me && me.id !== review.author.id && (
-            <button onClick={() => setReport(true)} className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-subtle hover:text-fg"><Flag className="size-3.5" /> Report</button>
-          )}
+      {!compact && review.hasSpoilers && revealed && (
+        <footer className="mt-3 text-xs">
+          <button onClick={() => setRevealed(false)} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-muted hover:text-fg"><Eye className="size-3.5" /> Hide spoilers</button>
         </footer>
       )}
-      {comments && <div className="mt-4 border-t border-line pt-4"><Comments type="review" id={review.id} /></div>}
-      {report && <ReportDialog target={{ type: "review", id: review.id, label: "review" }} onClose={() => setReport(false)} />}
     </article>
   );
 }
@@ -313,7 +294,7 @@ const thumb = (u: string | null) => (u && u.includes("media.rawg.io/media/") && 
 export function CollectionCard({ c }: { c: CollectionRow }) {
   const imgs = (c.previews?.length ? c.previews : [c.cover]).filter(Boolean).slice(0, 4) as string[];
   return (
-    <Link href={`/collections/${c.id}`} className="group block">
+    <Link href={`/collection?id=${c.id}`} className="group block">
       <div className="relative grid aspect-[16/9] grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-xl border border-line bg-card">
         {imgs.length === 0 && <div className="col-span-2 row-span-2 grid place-items-center text-subtle"><FolderHeart className="size-6" /></div>}
         {imgs.map((src, i) => (
@@ -351,7 +332,7 @@ export interface ActivityRow {
 }
 
 function activityText(a: ActivityRow) {
-  const game = a.game ? <Link href={`/games/${a.game.slug}`} className="font-medium text-fg hover:text-accent">{a.game.name}</Link> : null;
+  const game = a.game ? <Link href={`/game?slug=${a.game.slug}`} className="font-medium text-fg hover:text-accent">{a.game.name}</Link> : null;
   const d = a.data;
   switch (a.kind) {
     case "status": {
@@ -370,7 +351,7 @@ function activityText(a: ActivityRow) {
     case "wishlist":
       return { icon: Heart, text: <>wishlisted {game}</> };
     case "collection":
-      return { icon: FolderHeart, text: <>created the collection <Link href={`/collections/${a.collection?.id}`} className="font-medium text-fg hover:text-accent">{a.collection?.title}</Link></> };
+      return { icon: FolderHeart, text: <>created the collection <Link href={`/collection?id=${a.collection?.id}`} className="font-medium text-fg hover:text-accent">{a.collection?.title}</Link></> };
     case "milestone":
       return { icon: Trophy, text: <>reached a milestone: <span className="font-medium text-fg">{String(d.count)} games completed</span></> };
     default:
@@ -396,20 +377,20 @@ export function ActivityItem({ a, compact }: { a: ActivityRow; compact?: boolean
   const { icon: Icon, text } = activityText(a);
   return (
     <div className={cn("flex gap-3", !compact && "rounded-xl border border-line bg-card p-4")}>
-      <Link href={`/u/${a.user.username}`} className="shrink-0"><Avatar user={a.user} size={compact ? 28 : 36} /></Link>
+      <Link href={"/profile"} className="shrink-0"><Avatar user={a.user} size={compact ? 28 : 36} /></Link>
       <div className="min-w-0 flex-1">
         <div className="text-[13px] leading-snug text-muted">
-          <Link href={`/u/${a.user.username}`} className="font-medium text-fg hover:text-accent">{a.user.displayName}</Link> {text}
+          <Link href={"/profile"} className="font-medium text-fg hover:text-accent">{a.user.displayName}</Link> {text}
         </div>
         <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-subtle"><Icon className="size-3" /> {timeAgo(a.createdAt)}</div>
         {a.body && <RichText text={a.body} className="mt-2 text-[13px] text-fg" />}
         {a.review && !compact && (
-          <Link href={`/reviews/${a.review.id}`} className="mt-2 block rounded-lg border border-line bg-bg-2 p-3 text-[13px] text-muted hover:border-subtle/40">
+          <Link href={a.game ? `/game?slug=${a.game.slug}&tab=reviews` : "/reviews"} className="mt-2 block rounded-lg border border-line bg-bg-2 p-3 text-[13px] text-muted hover:border-subtle/40">
             {a.review.hasSpoilers ? <span className="italic text-subtle">Contains spoilers — open to read.</span> : a.review.excerpt}
           </Link>
         )}
         {a.game && !compact && a.game.image && (
-          <Link href={`/games/${a.game.slug}`} className="mt-3 flex items-center gap-3 rounded-lg border border-line bg-bg-2 p-2 hover:border-subtle/40">
+          <Link href={`/game?slug=${a.game.slug}`} className="mt-3 flex items-center gap-3 rounded-lg border border-line bg-bg-2 p-2 hover:border-subtle/40">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={a.game.image} alt="" loading="lazy" className="h-12 w-20 rounded object-cover" />
             <div className="min-w-0">

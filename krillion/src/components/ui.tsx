@@ -188,15 +188,12 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
 
 export function MissingKeyNotice() {
   return (
-    <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm">
-      <div className="font-medium text-amber-300">Game data isn&apos;t connected yet</div>
-      <p className="mt-1 text-muted">
-        Krillion gets games, artwork and release dates from RAWG. Get a free key at{" "}
-        <a className="text-fg underline underline-offset-2" href="https://rawg.io/apidocs" target="_blank" rel="noreferrer">
-          rawg.io/apidocs
-        </a>
-        , add <code className="rounded bg-bg-2 px-1 py-0.5 text-xs">RAWG_API_KEY=…</code> to <code className="rounded bg-bg-2 px-1 py-0.5 text-xs">.env.local</code>, and restart the server.
-      </p>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm">
+      <div>
+        <div className="font-medium text-amber-300">Connect game data</div>
+        <p className="mt-1 text-muted">Krillion gets games, artwork and release dates from RAWG. Add your free RAWG key once and everything lights up.</p>
+      </div>
+      <LinkButton href="/settings?tab=data" size="sm" variant="primary">Add RAWG key</LinkButton>
     </div>
   );
 }

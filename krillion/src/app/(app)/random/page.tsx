@@ -12,7 +12,7 @@ export default function RandomGame() {
   const [seed, setSeed] = React.useState(0);
   const q = useQuery({ queryKey: ["random", seed], queryFn: () => api<{ slug: string }>("/random"), gcTime: 0, staleTime: 0 });
   React.useEffect(() => {
-    if (q.data) router.replace(`/games/${q.data.slug}?from=random`);
+    if (q.data) router.replace(`/game?slug=${q.data.slug}&from=random`);
   }, [q.data, router]);
   return (
     <div className="mx-auto max-w-lg">

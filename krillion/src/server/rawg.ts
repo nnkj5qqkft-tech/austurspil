@@ -1,6 +1,6 @@
 /**
  * RAWG Video Games Database client (https://rawg.io/apidocs).
- * - API key stays server-side (RAWG_API_KEY).
+ * - Each player brings their own free key (Settings → Game data); it's stored only in their browser.
  * - Responses are cached in Postgres (api_cache) and concurrent identical requests are deduplicated.
  * - Every upstream call is logged to api_requests for the admin usage monitor.
  * RAWG's terms require attribution with a link back to rawg.io wherever its data is shown.
@@ -12,11 +12,20 @@ const BASE = "https://api.rawg.io/api";
 
 export class MissingKeyError extends HttpError {
   constructor() {
-    super(503, "Game data needs a RAWG API key. Add RAWG_API_KEY to .env.local and restart the server.", "RAWG_KEY_MISSING");
+    super(503, "Game data needs a free RAWG API key. Add yours in Settings → Game data.", "RAWG_KEY_MISSING");
   }
 }
 
-export const hasRawgKey = () => Boolean(process.env.RAWG_API_KEY);
+export const RAWG_KEY_STORAGE = "kr-rawg-key";
+export function rawgKey(): string | null {
+  if (typeof window === "undefined") return process.env.RAWG_API_KEY || null;
+  try {
+    return localStorage.getItem(RAWG_KEY_STORAGE) || null;
+  } catch {
+    return null;
+  }
+}
+export const hasRawgKey = () => Boolean(rawgKey());
 
 const inflight = new Map<string, Promise<unknown>>();
 
@@ -58,7 +67,7 @@ async function stale<T>(key: string) {
 }
 
 export async function rawgFetch<T>(path: string, params: Params = {}): Promise<T> {
-  const key = process.env.RAWG_API_KEY;
+  const key = rawgKey();
   if (!key) throw new MissingKeyError();
   const url = new URL(BASE + path);
   for (const [k, v] of Object.entries(params)) {
@@ -68,10 +77,10 @@ export async function rawgFetch<T>(path: string, params: Params = {}): Promise<T
   const started = Date.now();
   let status = 0;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(12_000), headers: { "User-Agent": "Krillion/0.1" } });
+    const res = await fetch(url, { signal: AbortSignal.timeout(12_000) });
     status = res.status;
     if (res.status === 404) throw new HttpError(404, "That game couldn't be found.", "NOT_FOUND");
-    if (res.status === 401 || res.status === 403) throw new HttpError(503, "The RAWG API key was rejected. Check RAWG_API_KEY.", "RAWG_KEY_INVALID");
+    if (res.status === 401 || res.status === 403) throw new HttpError(503, "RAWG rejected your API key. Check it in Settings → Game data.", "RAWG_KEY_INVALID");
     if (res.status === 429) throw new HttpError(503, "The game database rate limit was reached. Please try again later.", "RAWG_RATE_LIMIT");
     if (!res.ok) throw new HttpError(502, "The game database is having trouble right now.", "RAWG_ERROR");
     return (await res.json()) as T;

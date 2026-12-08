@@ -8,7 +8,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Heart, Info, Play, Setti
 import { api, useAction, useGameActions, useLibraryIndex, useMe } from "@/lib/client";
 import { HOME_SECTIONS, type GameCard, type LibraryEntry } from "@/lib/types";
 import { PARENT_LABELS } from "@/lib/platforms";
-import { cn, formatDate, fmtRating } from "@/lib/utils";
+import { cn, formatDate, fmtRating, withBase } from "@/lib/utils";
 import { Carousel, GameRow } from "@/components/games";
 import { ActivityItem, CollectionCard, ReviewCard, type ActivityRow, type CollectionRow, type ReviewRow } from "@/components/social";
 import { usePrefs } from "@/components/providers";
@@ -38,9 +38,6 @@ const SECTION_LINKS: Record<string, string> = {
   indie: "/discover?genres=indie",
   recommended: "/recommendations",
   continue: "/library/playing",
-  recent_reviews: "/reviews",
-  friend_activity: "/activity",
-  community_collections: "/collections?tab=community",
 };
 
 export default function HomePage() {
@@ -73,7 +70,7 @@ export default function HomePage() {
         <>
           {q.data.sections.filter((s) => s.visible).map((s) => <HomeSection key={s.key} sectionKey={s.key} />)}
           <div className="flex justify-center">
-            <Button variant="ghost" size="sm" onClick={() => (me ? setCustomize(true) : (location.href = "/login"))}>
+            <Button variant="ghost" size="sm" onClick={() => (me ? setCustomize(true) : (location.href = withBase("/onboarding")))}>
               <Settings2 className="size-4" /> Customize homepage
             </Button>
           </div>
@@ -132,8 +129,8 @@ function HeroCarousel({ items, loading, source }: { items?: Hero[]; loading: boo
                 {g.metacritic && <span>Metacritic {g.metacritic}</span>}
               </div>
               <div className="mt-6 flex flex-wrap gap-2">
-                <LinkButton href={`/games/${g.slug}`} variant="primary" size="lg">View game</LinkButton>
-                <Button size="lg" className="border-white/15 bg-white/10 text-white backdrop-blur hover:bg-white/20" onClick={() => (me ? a.wishlist.mutate({ game: g, on: !wished }) : (location.href = "/login"))}>
+                <LinkButton href={`/game?slug=${g.slug}`} variant="primary" size="lg">View game</LinkButton>
+                <Button size="lg" className="border-white/15 bg-white/10 text-white backdrop-blur hover:bg-white/20" onClick={() => (me ? a.wishlist.mutate({ game: g, on: !wished }) : (location.href = withBase("/onboarding")))}>
                   <Heart className={cn("size-4", wished && "fill-current text-accent")} /> {wished ? "Wishlisted" : "Add to wishlist"}
                 </Button>
                 {g.trailer && (
@@ -204,7 +201,6 @@ function HomeSection({ sectionKey }: { sectionKey: string }) {
     popular_week: "No one has added or rated games on Krillion this week yet.",
     recommended: <>Rate a few games or <Link className="text-accent" href="/onboarding">pick favorite genres</Link> to get recommendations.</>,
     recent_reviews: "No reviews have been published yet. Be the first!",
-    friend_activity: <>No friend activity yet. <Link className="text-accent" href="/friends?tab=find">Find people to follow</Link>.</>,
     community_collections: <>No public collections yet. <Link className="text-accent" href="/collections">Create one</Link>.</>,
   };
   return (

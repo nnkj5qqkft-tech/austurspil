@@ -1,50 +1,28 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import { Providers, DEFAULT_PREFS, type ClientPrefs } from "@/components/providers";
-import { getSessionUser } from "@/server/auth";
-import { getPrefs } from "@/server/profiles";
-import { hasRawgKey } from "@/server/rawg";
+import { Providers } from "@/components/providers";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Krillion — your gaming life, organized", template: "%s · Krillion" },
-  description: "Discover games, track your library and backlog, rate and review, and follow friends.",
+  description: "Discover games, track your library and backlog, rate and review, and see your stats. Everything stays in your browser.",
 };
 
 export const viewport: Viewport = { themeColor: "#09090B", width: "device-width", initialScale: 1 };
 
-// Resolves "system" before paint to avoid a theme flash.
-const themeScript = `try{var t=document.documentElement.getAttribute('data-theme-pref')||localStorage.getItem('kr-theme')||'dark';if(t==='system'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
+// Applies saved appearance before first paint to avoid a theme/accent flash.
+const bootScript = `try{var d=document.documentElement,p=JSON.parse(localStorage.getItem('kr-appearance')||'{}'),t=p.theme||'dark';if(t==='system'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}d.setAttribute('data-theme',t);if(p.accent)d.style.setProperty('--accent',p.accent);if(p.compact)d.dataset.compact='true';if(p.reducedMotion)d.dataset.reducedMotion='true';if(p.cardSize)d.dataset.cardSize=p.cardSize}catch(e){}`;
 
-export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const user = await getSessionUser().catch(() => null);
-  let prefs: ClientPrefs = DEFAULT_PREFS;
-  if (user) {
-    const p = await getPrefs(user.id).catch(() => null);
-    if (p) prefs = { ...DEFAULT_PREFS, ...(p as Partial<ClientPrefs>) };
-  }
-  const resolved = prefs.theme === "light" ? "light" : "dark";
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      className={inter.variable}
-      data-theme={resolved}
-      data-theme-pref={user ? prefs.theme : undefined}
-      data-compact={String(prefs.compact)}
-      data-reduced-motion={String(prefs.reducedMotion)}
-      data-card-size={prefs.cardSize}
-      style={{ ["--accent" as string]: prefs.accent }}
-      suppressHydrationWarning
-    >
+    <html lang="en" className={inter.variable} data-theme="dark" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>
       <body>
-        <Providers me={user} prefs={prefs} rawgConfigured={hasRawgKey()}>
-          {children}
-        </Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

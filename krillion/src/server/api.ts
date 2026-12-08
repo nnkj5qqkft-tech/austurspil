@@ -1,12 +1,11 @@
 import { z } from "zod";
-import { NextResponse } from "next/server";
 import { HOME_SECTIONS, type HomeSectionKey } from "@/lib/types";
 import { TAG_FILTERS } from "@/lib/platforms";
-import { createSession, destroySession, hashPassword, verifyPassword } from "./auth";
+import { createLocalUser } from "./auth";
 import * as catalog from "./catalog";
 import * as col from "./collections";
 import { one, sql } from "./db";
-import { bad, body, forbidden, HttpError, notFound, rateLimit } from "./http";
+import { bad, body, forbidden, HttpError, notFound } from "./http";
 import * as lib from "./library";
 import * as prof from "./profiles";
 import { hasRawgKey, resized } from "./rawg";
@@ -17,59 +16,17 @@ import * as search from "./search";
 import * as social from "./social";
 import { canView, NOTIFICATION_KINDS, prefsOf } from "./social-core";
 import * as stats from "./stats";
-import { news } from "./news";
-import * as admin from "./admin";
 
 const r = new Router();
 
 /* ═════════════ Auth ═════════════ */
-const registerSchema = z.object({
-  email: z.string().trim().email("Enter a valid email address.").max(200),
-  username: z.string().trim().regex(/^[a-zA-Z0-9_]{3,20}$/, "Usernames are 3–20 letters, numbers or underscores."),
-  password: z.string().min(10, "Use at least 10 characters.").max(200),
-  birthYear: z.number().int().min(1900).max(new Date().getFullYear()),
+r.get("/auth/me", async ({ user }) => ({ user, rawgConfigured: hasRawgKey() }));
+r.open("POST", "/auth/setup", async ({ req }) => {
+  const b = await body(req, z.object({ username: z.string().trim().regex(/^[a-zA-Z0-9_]{3,20}$/, "Use 3–20 letters, numbers or underscores.") }));
+  await createLocalUser(b.username);
 });
 
-const ip = (c: Ctx) => c.req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
 
-r.get("/auth/me", async ({ user }) => ({ user, rawgConfigured: hasRawgKey() }));
-
-async function register(c: Ctx) {
-  await rateLimit(`register:${ip(c)}`, 10, 3600);
-  const b = await body(c.req, registerSchema);
-  const age = new Date().getFullYear() - b.birthYear;
-  if (age < 13) throw bad("You must be at least 13 years old to create an account.");
-  const exists = await one(`select lower(email) = lower($1) as email from users where lower(email) = lower($1) or lower(username) = lower($2) limit 1`, [b.email, b.username]);
-  if (exists) throw bad(exists.email ? "An account with that email already exists." : "That username is taken.");
-  const first = await one<{ n: number }>(`select count(*) as n from users`);
-  const u = await one<{ id: string }>(
-    `insert into users (email, username, password_hash, role) values ($1, $2, $3, $4) returning id`,
-    [b.email, b.username, await hashPassword(b.password), first?.n === 0 ? "admin" : "user"],
-  );
-  await sql(`insert into user_profiles (user_id, display_name) values ($1, $2)`, [u!.id, b.username]);
-  // Age-appropriate defaults: under-18 accounts start with friends-only profile and no friend requests from strangers.
-  const minor = age < 18;
-  await sql(
-    `insert into user_preferences (user_id, profile_visibility, activity_visibility, friend_requests_from, hide_mature) values ($1, $2, $3, $4, true)`,
-    [u!.id, minor ? "friends" : "public", minor ? "friends" : "friends", minor ? "followers" : "everyone"],
-  );
-  await createSession(u!.id, c.req.headers.get("user-agent"));
-  return { ok: true, admin: first?.n === 0 };
-}
-
-async function login(c: Ctx) {
-  const b = await body(c.req, z.object({ login: z.string().trim().min(1).max(200), password: z.string().min(1).max(200) }));
-  await rateLimit(`login:${ip(c)}`, 20, 900);
-  await rateLimit(`login:${b.login.toLowerCase()}`, 8, 900);
-  const u = await one<{ id: string; password_hash: string; status: string }>(
-    `select id, password_hash, status from users where lower(email) = lower($1) or lower(username) = lower($1)`,
-    [b.login],
-  );
-  if (!u || !(await verifyPassword(b.password, u.password_hash))) throw bad("Incorrect email/username or password.", "BAD_CREDENTIALS");
-  if (u.status !== "active") throw forbidden(u.status === "banned" ? "This account has been banned." : "This account is suspended. Contact support.");
-  await createSession(u.id, c.req.headers.get("user-agent"));
-  return { ok: true };
-}
 
 /* ═════════════ Catalog ═════════════ */
 function parseDiscover(q: URLSearchParams): catalog.DiscoverParams {
@@ -153,7 +110,6 @@ r.get("/compare", async ({ q, user }) => {
 
 /* ═════════════ Home ═════════════ */
 r.get("/home", async ({ user }) => {
-  const featured = (await admin.featured()).filter((f) => f.active && f.game);
   let hero: unknown[] = [];
   const toHero = async (gameId: number, headline: string | null) => {
     const row = await one(`select id, slug, name, released, tba, description, background_image, background_image_additional, metacritic, rawg_rating from games where id = $1`, [gameId]);
@@ -170,9 +126,7 @@ r.get("/home", async ({ user }) => {
       trailer: trailer?.url ?? null,
     };
   };
-  if (featured.length) {
-    hero = (await Promise.all(featured.slice(0, 6).map((f) => toHero(f.game_id, f.headline)))).filter(Boolean);
-  } else if (hasRawgKey()) {
+  if (hasRawgKey()) {
     try {
       const t = await catalog.sectionGames("trending", 10);
       const withArt = t.results.filter((g) => g.image).slice(0, 5);
@@ -182,16 +136,14 @@ r.get("/home", async ({ user }) => {
       hero = [];
     }
   }
-  const defaults = await admin.getSetting<{ key: string; visible: boolean }[] | null>("homepage_sections", null);
   const sections = user
     ? ((await prof.getPrefs(user.id)).homepageSections as { key: string; visible: boolean }[])
-    : (defaults ?? HOME_SECTIONS.map((s) => ({ key: s.key, visible: true })));
-  const announcements = await admin.listAnnouncements(true);
-  return { hero, heroSource: featured.length ? "featured" : "trending", sections, announcements, rawgConfigured: hasRawgKey() };
+    : HOME_SECTIONS.map((s) => ({ key: s.key, visible: true }));
+  return { hero, heroSource: "trending", sections, announcements: [], rawgConfigured: hasRawgKey() };
 });
 
 r.get("/home/section/:key", async ({ params, user }) => {
-  const key = params.key as HomeSectionKey;
+  const key = params.key as HomeSectionKey | "popular_week" | "recent_reviews" | "friend_activity" | "community_collections";
   if (key in catalog.SECTION_QUERIES) {
     const res = await catalog.sectionGames(key as keyof typeof catalog.SECTION_QUERIES);
     return { kind: "games", games: res.results, explain: catalog.SECTION_QUERIES[key].explain };
@@ -281,9 +233,6 @@ r.get("/search/suggestions", async ({ user }) => ({
 }));
 r.authed("DELETE", "/search/recent", async ({ user }) => search.clearRecentSearches(user.id));
 
-/* ═════════════ News ═════════════ */
-r.get("/news", async ({ q }) => news({ source: q.get("source") || undefined, topic: q.get("topic") || undefined, q: q.get("q") || undefined }));
-
 /* ═════════════ Me: library ═════════════ */
 const gid = (c: Ctx) => int(c.params.gameId, "game");
 r.authed("GET", "/me/index", async ({ user }) => lib.libraryIndex(user.id));
@@ -309,11 +258,11 @@ r.authed("GET", "/me/library/export", async ({ user, q }) => {
   const rows = await lib.exportLibrary(user.id);
   const stamp = new Date().toISOString().slice(0, 10);
   if (q.get("format") === "csv") {
-    return new NextResponse(lib.toCsv(rows), {
+    return new Response(lib.toCsv(rows), {
       headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="krillion-library-${stamp}.csv"` },
     });
   }
-  return new NextResponse(JSON.stringify(rows, null, 2), {
+  return new Response(JSON.stringify(rows, null, 2), {
     headers: { "Content-Type": "application/json", "Content-Disposition": `attachment; filename="krillion-library-${stamp}.json"` },
   });
 });
@@ -372,33 +321,14 @@ r.authed("GET", "/me/profile", async ({ user }) => {
 });
 r.authed("PATCH", "/me/profile", async (c) => prof.updateProfile(c.user.id, await body(c.req, prof.profileSchema)));
 r.authed("PATCH", "/me/account", async (c) => {
-  const b = await body(
-    c.req,
-    z.object({
-      username: z.string().optional(),
-      email: z.string().email().optional(),
-      currentPassword: z.string().max(200).optional(),
-      newPassword: z.string().min(10, "Use at least 10 characters.").max(200).optional(),
-    }),
-  );
-  if (b.username) await prof.changeUsername(c.user.id, b.username.trim());
-  if (b.email) await prof.changeEmail(c.user.id, b.email, b.currentPassword ?? "");
-  if (b.newPassword) {
-    await prof.changePassword(c.user.id, b.currentPassword ?? "", b.newPassword);
-    await createSession(c.user.id, c.req.headers.get("user-agent"));
-  }
-});
-r.authed("DELETE", "/me/account", async (c) => {
-  const b = await body(c.req, z.object({ password: z.string() }));
-  await prof.deleteAccount(c.user.id, b.password);
-  await destroySession();
+  const b = await body(c.req, z.object({ username: z.string() }));
+  await prof.changeUsername(c.user.id, b.username.trim());
 });
 r.authed("GET", "/me/export", async ({ user }) =>
-  new NextResponse(JSON.stringify(await prof.exportAllData(user.id), null, 2), {
+  new Response(JSON.stringify(await prof.exportAllData(user.id), null, 2), {
     headers: { "Content-Type": "application/json", "Content-Disposition": `attachment; filename="krillion-data-${new Date().toISOString().slice(0, 10)}.json"` },
   }),
 );
-r.authed("GET", "/me/sessions-active", async ({ user }) => sql(`select created_at as "createdAt", expires_at as "expiresAt", user_agent as "userAgent" from sessions where user_id = $1 order by created_at desc`, [user.id]));
 r.authed("POST", "/me/onboarding", async ({ user }) => prof.completeOnboarding(user.id));
 r.authed("GET", "/me/collections", async ({ user }) => col.myEditableCollections(user.id));
 r.authed("GET", "/me/bookmarks", async ({ user }) => col.listCollections({ viewerId: user.id, bookmarkedBy: user.id }));
@@ -537,78 +467,5 @@ r.authed("POST", "/notifications/read", async (c) => {
   const b = await body(c.req, z.object({ ids: z.union([z.literal("all"), z.array(z.number().int()).max(200)]) }));
   await social.markRead(c.user.id, b.ids);
 });
-
-r.authed("POST", "/reports", async (c) => social.createReport(c.user.id, await body(c.req, social.reportSchema)));
-r.get("/announcements", async () => admin.listAnnouncements(true));
-
-/* ═════════════ Uploads (avatars, banners) ═════════════ */
-const IMAGE_TYPES: Record<string, number[]> = {
-  "image/png": [0x89, 0x50, 0x4e, 0x47],
-  "image/jpeg": [0xff, 0xd8, 0xff],
-  "image/webp": [0x52, 0x49, 0x46, 0x46],
-  "image/gif": [0x47, 0x49, 0x46, 0x38],
-};
-r.authed("POST", "/uploads", async (c) => {
-  await rateLimit(`upload:${c.user.id}`, 20, 3600);
-  const form = await c.req.formData().catch(() => null);
-  const file = form?.get("file");
-  if (!(file instanceof File)) throw bad("Choose an image to upload.");
-  if (file.size > 3 * 1024 * 1024) throw bad("Images must be 3 MB or smaller.");
-  const sig = IMAGE_TYPES[file.type];
-  const buf = Buffer.from(await file.arrayBuffer());
-  if (!sig || !sig.every((b, i) => buf[i] === b)) throw bad("Only PNG, JPEG, WebP or GIF images are supported.");
-  const row = await one<{ id: string }>(`insert into uploads (user_id, mime, size, data) values ($1, $2, $3, $4) returning id`, [c.user.id, file.type, file.size, buf]);
-  return { url: `/api/uploads/${row!.id}` };
-});
-r.get("/uploads/:id", async ({ params }) => {
-  if (!/^[0-9a-f-]{36}$/.test(params.id)) throw notFound();
-  const f = await one<{ mime: string; data: Uint8Array }>(`select mime, data from uploads where id = $1`, [params.id]);
-  if (!f) throw notFound();
-  return new NextResponse(Buffer.from(f.data), {
-    headers: { "Content-Type": f.mime, "Cache-Control": "public, max-age=31536000, immutable", "Content-Security-Policy": "default-src 'none'" },
-  });
-});
-
-/* ═════════════ Admin ═════════════ */
-r.admin("GET", "/admin/stats", async () => ({ app: await stats.appStats(), rawgConfigured: hasRawgKey() }), "moderator");
-r.admin("GET", "/admin/users", async ({ q }) => admin.listUsers(q.get("q"), Math.max(1, Number(q.get("page")) || 1)));
-r.admin("PATCH", "/admin/users/:id", async (c) => admin.updateUser(c.user.id, c.params.id, await body(c.req, admin.userAdminSchema)));
-r.admin("GET", "/admin/reports", async ({ q }) => admin.listReports(q.get("status") ?? "open"), "moderator");
-r.admin("POST", "/admin/reports/:id/dismiss", async (c) => admin.dismissReport(c.user.id, int(c.params.id)), "moderator");
-r.admin(
-  "POST",
-  "/admin/moderate",
-  async (c) => {
-    const b = await body(c.req, z.object({ targetType: z.string(), targetId: z.string(), action: z.enum(["hide", "restore", "suspend_user", "ban_user"]), reason: z.string().max(500).optional() }));
-    if ((b.action === "ban_user" || b.action === "suspend_user") && c.user.role !== "admin" && b.action === "ban_user") throw forbidden("Only administrators can ban users.");
-    await admin.moderate(c.user.id, b);
-  },
-  "moderator",
-);
-r.admin("GET", "/admin/hidden", async () => admin.hiddenContent(), "moderator");
-r.admin("GET", "/admin/log", async () => admin.moderationLog(), "moderator");
-r.admin("GET", "/admin/featured", async () => admin.featured());
-r.admin("PUT", "/admin/featured/:gameId", async (c) =>
-  admin.setFeatured(c.user.id, gid(c), await body(c.req, z.object({ headline: z.string().max(200).nullable().optional(), active: z.boolean().optional(), position: z.number().int().optional() }))),
-);
-r.admin("DELETE", "/admin/featured/:gameId", async (c) => admin.setFeatured(c.user.id, gid(c), null));
-r.admin("GET", "/admin/homepage", async () => ({
-  sections: await admin.getSetting("homepage_sections", HOME_SECTIONS.map((s) => ({ key: s.key, visible: true }))),
-}));
-r.admin("PUT", "/admin/homepage", async (c) =>
-  admin.setSetting(c.user.id, "homepage_sections", (await body(c.req, z.object({ sections: z.array(z.object({ key: z.string(), visible: z.boolean() })).max(30) }))).sections),
-);
-r.admin("GET", "/admin/games/:gameId/override", async (c) => admin.getOverride(gid(c)));
-r.admin("PUT", "/admin/games/:gameId/override", async (c) => admin.setOverride(c.user.id, gid(c), await body(c.req, admin.overrideSchema)));
-r.admin("GET", "/admin/usage", async () => admin.apiUsage());
-r.admin("DELETE", "/admin/cache", async (c) => admin.clearApiCache(c.user.id));
-r.admin("GET", "/admin/announcements", async () => admin.listAnnouncements(false));
-r.admin("POST", "/admin/announcements", async (c) => admin.createAnnouncement(c.user.id, await body(c.req, admin.announcementSchema)));
-r.admin("PATCH", "/admin/announcements/:id", async (c) => admin.updateAnnouncement(c.user.id, int(c.params.id), (await body(c.req, z.object({ active: z.boolean() }))).active));
-r.admin("DELETE", "/admin/announcements/:id", async (c) => admin.updateAnnouncement(c.user.id, int(c.params.id), null));
-
-r.open("POST", "/auth/register", register);
-r.open("POST", "/auth/login", login);
-r.open("POST", "/auth/logout", async () => destroySession());
 
 export const router = r;

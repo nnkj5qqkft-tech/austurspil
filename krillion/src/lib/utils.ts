@@ -51,11 +51,6 @@ export function initials(name: string) {
     .join("");
 }
 
-export function downloadUrl(url: string) {
-  const a = document.createElement("a");
-  a.href = url;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
+/** The site is served from a sub-path on GitHub Pages; prefix it for raw (non-<Link>) navigation. */
+export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+export const withBase = (p: string) => `${BASE_PATH}${p}`;

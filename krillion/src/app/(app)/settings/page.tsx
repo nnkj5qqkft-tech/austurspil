@@ -5,9 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Upload, X } from "lucide-react";
 import { toast } from "sonner";
-import { api, errMsg, useAction, useMe } from "@/lib/client";
+import { api, download, errMsg, useAction, useMe } from "@/lib/client";
 import type { GameCard, Ref } from "@/lib/types";
-import { cn, downloadUrl, formatDate } from "@/lib/utils";
+import { cn, withBase } from "@/lib/utils";
+import { RawgKeyForm } from "@/components/rawg-key";
 import { GameSearchBox, SignInPrompt } from "@/components/game-dialogs";
 import { DEFAULT_PREFS, type ClientPrefs } from "@/components/providers";
 import { Avatar, Button, Card, Dialog, Field, Input, PageHeader, Segmented, Select, Skeleton, Switch, Tabs, Textarea, useConfirm } from "@/components/ui";
@@ -17,7 +18,7 @@ type Prefs = ClientPrefs & {
   preferredPlatforms: number[]; favoriteGenres: number[]; notificationSettings: Record<string, boolean>;
   recommendationPrefs: { excludeGenres?: number[] };
 };
-type Tab = "account" | "profile" | "appearance" | "privacy" | "gaming" | "notifications";
+type Tab = "data" | "profile" | "appearance" | "content" | "gaming" | "notifications";
 
 const ACCENTS = ["#8B5CF6", "#6366F1", "#0EA5E9", "#14B8A6", "#22C55E", "#F59E0B", "#F97316", "#EF4444", "#EC4899"];
 
@@ -36,7 +37,7 @@ function Inner() {
   const sp = useSearchParams();
   const router = useRouter();
   const qc = useQueryClient();
-  const tab = (sp.get("tab") as Tab) || "account";
+  const tab = (sp.get("tab") as Tab) || "data";
   const q = useQuery({ queryKey: ["prefs-full"], queryFn: () => api<{ prefs: Prefs; notificationKinds: { key: string; label: string }[] }>("/me/prefs"), enabled: Boolean(me) });
   const patch = useAction((p: Partial<Prefs>) => api("/me/prefs", { method: "PATCH", body: p }), {
     onDone: (p) => {
@@ -58,17 +59,17 @@ function Inner() {
         value={tab}
         onChange={(t) => router.replace(`/settings?tab=${t}`)}
         tabs={[
-          { value: "account", label: "Account" },
+          { value: "data", label: "Game data" },
           { value: "profile", label: "Profile" },
           { value: "appearance", label: "Appearance" },
-          { value: "privacy", label: "Privacy" },
+          { value: "content", label: "Content" },
           { value: "gaming", label: "Gaming" },
           { value: "notifications", label: "Notifications" },
         ]}
       />
       {!p ? <Skeleton className="h-80" /> : (
         <div className="space-y-4">
-          {tab === "account" && <AccountTab />}
+          {tab === "data" && <DataTab />}
           {tab === "profile" && <ProfileTab />}
           {tab === "appearance" && (
             <>
@@ -93,43 +94,16 @@ function Inner() {
               </Section>
             </>
           )}
-          {tab === "privacy" && (
-            <>
-              <Section title="Visibility" description="Friends-only means people you've accepted as friends.">
-                {([
-                  ["profileVisibility", "Profile", "Your bio, favorites and profile tabs."],
-                  ["libraryVisibility", "Library", "Your games, statuses and progress. Notes are always private."],
-                  ["activityVisibility", "Activity", "What appears in other people's feeds."],
-                  ["statsVisibility", "Statistics & recap", "Your stats dashboard and yearly recap."],
-                ] as const).map(([k, label, desc]) => (
-                  <div key={k} className="flex items-center justify-between gap-4 py-2">
-                    <div><div className="text-sm">{label}</div><div className="text-xs text-subtle">{desc}</div></div>
-                    <Select className="w-40" value={p[k]} onChange={(e) => set(k)(e.target.value)} aria-label={`${label} visibility`}>
-                      <option value="public">Everyone</option>
-                      <option value="friends">Friends only</option>
-                      <option value="private">Only me</option>
-                    </Select>
-                  </div>
-                ))}
-              </Section>
-              <Section title="Friend requests">
-                <Select className="w-64" value={p.friendRequestsFrom} onChange={(e) => set("friendRequestsFrom")(e.target.value)} aria-label="Who can send friend requests">
-                  <option value="everyone">Anyone can send requests</option>
-                  <option value="followers">Only people I follow</option>
-                  <option value="nobody">Nobody</option>
-                </Select>
-              </Section>
-              <Section title="Content">
-                <Switch label="Show spoilers automatically" description="Reveal spoiler-tagged reviews and text without clicking." checked={p.showSpoilers} onCheckedChange={set("showSpoilers")} />
-                <Switch label="Blur adults-only artwork" description="Blurs cover art for games rated Adults Only." checked={p.hideMature} onCheckedChange={set("hideMature")} />
-              </Section>
-              <Section title="Blocked and muted accounts"><Button onClick={() => router.push("/friends?tab=blocked")}>Manage blocked & muted</Button></Section>
-            </>
+          {tab === "content" && (
+            <Section title="Content">
+              <Switch label="Show spoilers automatically" description="Reveal spoiler-tagged text without clicking." checked={p.showSpoilers} onCheckedChange={set("showSpoilers")} />
+              <Switch label="Blur adults-only artwork" description="Blurs cover art for games rated Adults Only." checked={p.hideMature} onCheckedChange={set("hideMature")} />
+            </Section>
           )}
           {tab === "gaming" && <GamingTab p={p} set={set} />}
           {tab === "notifications" && (
-            <Section title="Notify me about" description="In-app notifications. Krillion doesn't send email.">
-              {q.data!.notificationKinds.map((k) => (
+            <Section title="Notify me about" description="Shown in the bell menu while you use Krillion.">
+              {q.data!.notificationKinds.filter((k) => k.key === "release" || k.key === "milestone").map((k) => (
                 <Switch key={k.key} label={k.label} checked={p.notificationSettings[k.key] !== false} onCheckedChange={(v) => set("notificationSettings")({ ...p.notificationSettings, [k.key]: v })} />
               ))}
             </Section>
@@ -206,10 +180,8 @@ function ProfileTab() {
     if (!file) return;
     setUploading(kind);
     try {
-      const fd = new FormData();
-      fd.set("file", file);
-      const r = await api<{ url: string }>("/uploads", { form: fd });
-      setF((x) => x && { ...x, [kind]: r.url });
+      const url = await resizeImage(file, kind === "avatarUrl" ? 256 : 1400);
+      setF((x) => x && { ...x, [kind]: url });
     } catch (e) {
       toast.error(errMsg(e));
     } finally {
@@ -235,7 +207,7 @@ function ProfileTab() {
               <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-line bg-card px-3 text-[13px] font-medium hover:bg-card-hover"><Upload className="size-4" /> {uploading === "bannerUrl" ? "Uploading…" : "Upload banner"}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={(e) => upload("bannerUrl", e.target.files?.[0])} /></label>
               {f.bannerUrl && <Button variant="ghost" size="sm" onClick={() => setF({ ...f, bannerUrl: null })}>Remove</Button>}
             </div>
-            <p className="mt-1 text-xs text-subtle">PNG, JPEG, WebP or GIF up to 3 MB.</p>
+            <p className="mt-1 text-xs text-subtle">PNG, JPEG, WebP or GIF. Images are resized and stored in this browser.</p>
           </div>
         </div>
       </Section>
@@ -268,65 +240,50 @@ function ProfileTab() {
   );
 }
 
-function AccountTab() {
+async function resizeImage(file: File, max: number): Promise<string> {
+  if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) throw new Error("Choose a PNG, JPEG, WebP or GIF image.");
+  if (file.size > 15 * 1024 * 1024) throw new Error("That image is too large (15 MB max).");
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * scale);
+  c.height = Math.round(bmp.height * scale);
+  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.85);
+}
+
+function DataTab() {
   const { me } = useMe();
-  const router = useRouter();
   const qc = useQueryClient();
   const confirm = useConfirm();
   const [username, setUsername] = React.useState(me!.username);
-  const [email, setEmail] = React.useState(me!.email);
-  const [emailPw, setEmailPw] = React.useState("");
-  const [pw, setPw] = React.useState({ current: "", next: "", confirm: "" });
-  const [delPw, setDelPw] = React.useState("");
-  const sessions = useQuery({ queryKey: ["sessions-active"], queryFn: () => api<{ createdAt: string; userAgent: string | null }[]>("/me/sessions-active") });
-  const inv = [["me"]];
-  const saveUsername = useAction(() => api("/me/account", { method: "PATCH", body: { username } }), { invalidate: inv, success: "Username changed", onDone: () => router.refresh() });
-  const saveEmail = useAction(() => api("/me/account", { method: "PATCH", body: { email, currentPassword: emailPw } }), { invalidate: inv, success: "Email changed", onDone: () => setEmailPw("") });
-  const savePw = useAction(() => api("/me/account", { method: "PATCH", body: { currentPassword: pw.current, newPassword: pw.next } }), { success: "Password changed. Other devices were signed out.", onDone: () => setPw({ current: "", next: "", confirm: "" }) });
-  const del = useAction(() => api("/me/account", { method: "DELETE", body: { password: delPw } }), { onDone: () => { qc.clear(); window.location.href = "/"; } });
+  const saveUsername = useAction(() => api("/me/account", { method: "PATCH", body: { username } }), { invalidate: [["me"]], success: "Username changed" });
+  const reset = async () => {
+    if (!(await confirm({ title: "Erase all Krillion data in this browser?", description: "Your profile, library, ratings, reviews, collections and settings will be deleted. Export first if you want a copy. This can't be undone.", confirmLabel: "Erase everything", danger: true }))) return;
+    const { destroyDatabase } = await import("@/server/db");
+    await destroyDatabase();
+    localStorage.clear();
+    window.location.href = withBase("/");
+  };
   return (
     <>
-      <Section title="Username" description="Changing it changes your profile URL.">
+      <Section title="RAWG API key" description="Krillion loads games, artwork and release dates from RAWG. Each player uses their own free key; it's stored only in this browser and sent only to RAWG.">
+        <RawgKeyForm />
+      </Section>
+      <Section title="Username">
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); saveUsername.mutate(undefined); }}>
           <Input value={username} onChange={(e) => setUsername(e.target.value)} maxLength={20} aria-label="Username" />
           <Button type="submit" disabled={username === me!.username || !/^[a-zA-Z0-9_]{3,20}$/.test(username)} loading={saveUsername.isPending}>Save</Button>
         </form>
       </Section>
-      <Section title="Email">
-        <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); saveEmail.mutate(undefined); }}>
-          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email" />
-          {email !== me!.email && <div className="flex gap-2"><Input type="password" placeholder="Current password to confirm" value={emailPw} onChange={(e) => setEmailPw(e.target.value)} autoComplete="current-password" /><Button type="submit" disabled={!emailPw} loading={saveEmail.isPending}>Change email</Button></div>}
-        </form>
-      </Section>
-      <Section title="Password">
-        <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); savePw.mutate(undefined); }}>
-          <Input type="password" placeholder="Current password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-          <Input type="password" placeholder="New password (10+ chars)" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-          <Input type="password" placeholder="Confirm new password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} />
-          {pw.confirm && pw.next !== pw.confirm && <p className="text-xs text-red-400 sm:col-span-3">Passwords don&apos;t match.</p>}
-          <div className="sm:col-span-3"><Button type="submit" disabled={!pw.current || pw.next.length < 10 || pw.next !== pw.confirm} loading={savePw.isPending}>Change password</Button></div>
-        </form>
-      </Section>
-      <Section title="Signed-in devices">
-        <ul className="space-y-1 text-[13px]">
-          {sessions.data?.map((s, i) => <li key={i} className="flex justify-between gap-4"><span className="truncate text-muted">{s.userAgent ?? "Unknown device"}</span><span className="shrink-0 text-subtle">since {formatDate(s.createdAt)}</span></li>)}
-        </ul>
-        <p className="mt-2 text-xs text-subtle">Changing your password signs out all other devices.</p>
-      </Section>
-      <Section title="Connected accounts" description="Linking Steam, PlayStation, Xbox or Nintendo accounts needs each platform's developer approval and credentials. It isn't set up on this Krillion server yet, so nothing can be connected.">
-        <div className="flex flex-wrap gap-2">{["Steam", "PlayStation Network", "Xbox", "Nintendo"].map((n) => <Button key={n} size="sm" disabled title="Requires platform API credentials">{n} — not available</Button>)}</div>
-      </Section>
-      <Section title="Your data" description="Download everything Krillion stores about you.">
+      <Section title="Your data" description="Everything lives in this browser's storage. Clearing site data or switching browsers starts fresh, so export a copy now and then.">
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => downloadUrl("/api/me/export")}><Download className="size-4" /> Export all data (JSON)</Button>
-          <Button variant="ghost" onClick={() => downloadUrl("/api/me/library/export?format=csv")}>Library as CSV</Button>
+          <Button onClick={() => download("/me/export", `krillion-data-${new Date().toISOString().slice(0, 10)}.json`)}><Download className="size-4" /> Export all data (JSON)</Button>
+          <Button variant="ghost" onClick={() => download("/me/library/export?format=csv", `krillion-library-${new Date().toISOString().slice(0, 10)}.csv`)}>Library as CSV</Button>
         </div>
       </Section>
-      <Section title="Delete account" description="Permanently deletes your account, library, ratings, reviews, collections and comments. This can't be undone.">
-        <div className="flex gap-2">
-          <Input type="password" placeholder="Enter your password" value={delPw} onChange={(e) => setDelPw(e.target.value)} autoComplete="current-password" />
-          <Button variant="danger" disabled={!delPw} loading={del.isPending} onClick={async () => (await confirm({ title: "Delete your account permanently?", description: "All of your data will be erased immediately. This can't be undone.", confirmLabel: "Delete my account", danger: true })) && del.mutate(undefined)}>Delete account</Button>
-        </div>
+      <Section title="Erase data" description="Deletes your profile and everything you've tracked from this browser.">
+        <Button variant="danger" onClick={reset}>Erase all data</Button>
       </Section>
     </>
   );

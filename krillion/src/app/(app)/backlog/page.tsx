@@ -112,7 +112,7 @@ export default function BacklogPage() {
             <ul className="space-y-2">
               {upcoming.data.map((g) => (
                 <li key={g.id}>
-                  <Link href={`/games/${g.slug}`} className="flex items-center gap-3 rounded-lg p-2 hover:bg-card">
+                  <Link href={`/game?slug=${g.slug}`} className="flex items-center gap-3 rounded-lg p-2 hover:bg-card">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {g.image ? <img src={g.image} alt="" className="h-9 w-16 rounded object-cover" loading="lazy" /> : <span className="h-9 w-16 rounded bg-card" />}
                     <div className="min-w-0">
@@ -139,7 +139,7 @@ function BacklogRow({ e, index, draggable, onPriority, onEdit }: { e: LibraryEnt
         <GripVertical className="size-4" />
       </button>
       <span className="w-6 text-right text-xs tabular-nums text-subtle">{index}</span>
-      <Link href={`/games/${e.game.slug}`} className="flex min-w-0 flex-1 items-center gap-3">
+      <Link href={`/game?slug=${e.game.slug}`} className="flex min-w-0 flex-1 items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {e.game.image ? <img src={e.game.image} alt="" className="h-11 w-20 rounded-md object-cover" loading="lazy" /> : <span className="h-11 w-20 rounded-md bg-bg-2" />}
         <div className="min-w-0">
@@ -192,7 +192,7 @@ function Picker({ facets, onClose }: { facets?: { categories: string[]; genres: 
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Button variant="primary" size="sm" onClick={() => { a.setStatus.mutate({ game: res.pick!.game, status: "playing" }); onClose(); }}><Play className="size-4" /> Start playing</Button>
                   <Button size="sm" onClick={() => roll()}><Dices className="size-4" /> Roll again</Button>
-                  <LinkButton size="sm" variant="ghost" href={`/games/${res.pick.game.slug}`}>View game</LinkButton>
+                  <LinkButton size="sm" variant="ghost" href={`/game?slug=${res.pick.game.slug}`}>View game</LinkButton>
                 </div>
               </div>
             </div>

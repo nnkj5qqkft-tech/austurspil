@@ -1,9 +1,10 @@
-import crypto from "node:crypto";
 import { z } from "zod";
 import { cardsByIds } from "./catalog";
 import { one, sql, type Row } from "./db";
 import { bad, forbidden, notFound, rateLimit } from "./http";
 import { areFriends, isBlockedEitherWay, logActivity, notify, USER_SELECT } from "./social-core";
+
+const shareToken = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 export const collectionSchema = z.object({
   title: z.string().trim().min(1).max(80),
@@ -34,7 +35,7 @@ export async function createCollection(userId: string, input: z.infer<typeof col
   await rateLimit(`collection:${userId}`, 30, 3600);
   const row = await one<{ id: number }>(
     `insert into collections (user_id, title, description, ranked, visibility, cover_game_id, share_token) values ($1,$2,$3,$4,$5,$6,$7) returning id`,
-    [userId, input.title, input.description, input.ranked, input.visibility, input.coverGameId ?? null, crypto.randomBytes(9).toString("base64url")],
+    [userId, input.title, input.description, input.ranked, input.visibility, input.coverGameId ?? null, shareToken()],
   );
   if (input.visibility === "public") await logActivity(userId, "collection", { collectionId: row!.id, data: { action: "created" } });
   return row!.id;

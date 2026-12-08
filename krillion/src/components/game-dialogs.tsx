@@ -6,7 +6,7 @@ import { Check, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { api, LIBRARY_KEYS, useAction, useMe, type ApiError } from "@/lib/client";
 import { LIBRARY_STATUSES, RATING_CATEGORIES, type GameCard, type LibraryEntry } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, withBase } from "@/lib/utils";
 import { Button, Dialog, Field, Input, RatingInput, Select, Spinner, Switch, Textarea, inputCls } from "./ui";
 
 type G = Pick<GameCard, "id" | "name" | "slug"> & Partial<GameCard>;
@@ -29,7 +29,7 @@ export function GameDialogsProvider({ children }: { children: React.ReactNode })
   const { me } = useMe();
   const guard = (fn: () => void) => () => {
     if (!me) {
-      window.location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
+      window.location.href = withBase("/onboarding");
       return;
     }
     fn();
@@ -410,17 +410,14 @@ function SessionDialog({ initial, onClose }: { initial?: G; onClose: () => void 
   );
 }
 
-export function SignInPrompt({ title = "Sign in to continue", children }: { title?: string; children?: React.ReactNode }) {
+export function SignInPrompt({ title = "Set up your profile to continue", children }: { title?: string; children?: React.ReactNode }) {
   return (
     <div className="mx-auto max-w-md py-16 text-center">
       <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="mt-2 text-sm text-muted">{children ?? "Create a free account to track your games, write reviews and follow friends."}</p>
-      <div className="mt-6 flex justify-center gap-2">
-        <Link href={`/login?next=${typeof window !== "undefined" ? encodeURIComponent(location.pathname) : "/"}`} className="inline-flex h-9 items-center rounded-lg border border-line px-4 text-sm font-medium hover:bg-card">
-          Sign in
-        </Link>
-        <Link href="/register" className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:brightness-110">
-          Create account
+      <p className="mt-2 text-sm text-muted">{children ?? "Pick a username and you're ready to track games. No account or password — everything is saved in this browser."}</p>
+      <div className="mt-6 flex justify-center">
+        <Link href="/onboarding" className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:brightness-110">
+          Set up profile
         </Link>
       </div>
     </div>
