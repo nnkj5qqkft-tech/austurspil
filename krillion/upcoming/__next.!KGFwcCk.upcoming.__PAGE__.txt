@@ -1,0 +1,45 @@
+1:"$Sreact.fragment"
+2:"/austurspil/krillion/_next/static/chunks/1py85y5gh5-l4.js"
+3:"/austurspil/krillion/_next/static/chunks/02h2mof-wde66.js"
+4:"/austurspil/krillion/_next/static/chunks/0ss9jtzbs6imz.js"
+5:"/austurspil/krillion/_next/static/chunks/359wmx1ny6t8i.js"
+6:I[85266,["$2","$3","$4","$5"],"Providers"]
+7:I[39756,["$2","$3","$4","$5"],"default"]
+8:"/austurspil/krillion/_next/static/chunks/1uxt-opa73c2s.js"
+9:I[58298,["$2","$3","$4","$5","$8"],"default"]
+a:I[37457,["$2","$3","$4","$5"],"default"]
+b:"/austurspil/krillion/_next/static/chunks/03g12ipll8p0-.js"
+c:"/austurspil/krillion/_next/static/chunks/32ke8_9mmwfcb.js"
+d:"/austurspil/krillion/_next/static/chunks/3zyypotej_b-k.js"
+e:I[33204,["$2","$3","$4","$5","$b","$c","$d"],"Logo"]
+f:I[22016,["$2","$3","$4","$5","$b","$c","$d"],""]
+13:I[33204,["$2","$3","$4","$5","$b","$c","$d"],"AppShell"]
+19:"$Sreact.suspense"
+1a:"/austurspil/krillion/_next/static/chunks/033wvp6sq04zw.js"
+1b:I[20549,["$2","$3","$4","$5","$b","$c","$d","$1a"],"Discover"]
+1f:"ViewportBoundary"
+20:I[97367,["$2","$3","$4","$5"],"$1f"]
+21:"MetadataBoundary"
+22:I[97367,["$2","$3","$4","$5"],"$21"]
+23:I[27201,["$2","$3","$4","$5"],"IconMark"]
+:HL["/austurspil/krillion/_next/static/chunks/3w90zt7o356t7.css","style"]
+11:X
+17:X
+17:C
+18:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[["$","$19",null,{"children":["$","$L1b",null,{"title":"Upcoming","description":"Games with a release date in the next two years, soonest first. See the calendar for a month view.","preset":{"sort":"upcoming"}}]}],["$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$11"}}]]
+15:[["children",{"s":"upcoming","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L7",null,{"parallelRouterKey":"children","template":["$","$La",null,{}]}]]}],"p":"$@16","v":"$17","s":"$11"},"c":"$Q18"}]]
+12:[["children",{"s":"(app)","h":96,"d":{"r":["$","$1","c",{"children":[[["$","script","script-0",{"src":"/austurspil/krillion/_next/static/chunks/03g12ipll8p0-.js","async":true}],["$","script","script-1",{"src":"/austurspil/krillion/_next/static/chunks/32ke8_9mmwfcb.js","async":true}],["$","script","script-2",{"src":"/austurspil/krillion/_next/static/chunks/3zyypotej_b-k.js","async":true}]],["$","$L13",null,{"children":["$","$L7",null,{"parallelRouterKey":"children","template":["$","$La",null,{}],"notFound":[["$","div",null,{"className":"grid min-h-dvh place-items-center px-6","children":["$","div",null,{"className":"text-center","children":[["$","$Le",null,{"className":"mx-auto size-10"}],["$","p",null,{"className":"mt-8 text-sm font-medium text-accent","children":"404"}],["$","h1",null,{"className":"mt-2 text-3xl font-semibold tracking-tight","children":"This level doesn't exist"}],["$","p",null,{"className":"mt-2 text-sm text-muted","children":"The page you're looking for was moved, deleted, or never spawned."}],["$","div",null,{"className":"mt-8 flex justify-center gap-2","children":[["$","$Lf",null,{"href":"/","className":"inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:brightness-110","children":"Back to home"}],["$","$Lf",null,{"href":"/discover","className":"inline-flex h-9 items-center rounded-lg border border-line px-4 text-sm font-medium hover:bg-card","children":"Discover games"}]]}]]}]}],[]]}]}]]}],"p":"$@14","v":null,"s":"$11"},"c":"$Q15"}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/austurspil/krillion/_next/static/chunks/3w90zt7o356t7.css","precedence":"next"}],["$","script","script-0",{"src":"/austurspil/krillion/_next/static/chunks/1py85y5gh5-l4.js","async":true}],["$","script","script-1",{"src":"/austurspil/krillion/_next/static/chunks/02h2mof-wde66.js","async":true}],["$","script","script-2",{"src":"/austurspil/krillion/_next/static/chunks/0ss9jtzbs6imz.js","async":true}],["$","script","script-3",{"src":"/austurspil/krillion/_next/static/chunks/359wmx1ny6t8i.js","async":true}]],["$","html",null,{"lang":"en","className":"_0bjUvq_variable","data-theme":"dark","suppressHydrationWarning":true,"children":[["$","head",null,{"children":["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try{var d=document.documentElement,p=JSON.parse(localStorage.getItem('kr-appearance')||'{}'),t=p.theme||'dark';if(t==='system'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}d.setAttribute('data-theme',t);if(p.accent)d.style.setProperty('--accent',p.accent);if(p.compact)d.dataset.compact='true';if(p.reducedMotion)d.dataset.reducedMotion='true';if(p.cardSize)d.dataset.cardSize=p.cardSize}catch(e){}"}}]}],["$","body",null,{"children":["$","$L6",null,{"children":["$","$L7",null,{"parallelRouterKey":"children","error":"$9","errorStyles":[],"errorScripts":[["$","script","script-0",{"src":"/austurspil/krillion/_next/static/chunks/1uxt-opa73c2s.js","async":true}]],"template":["$","$La",null,{}],"notFound":[["$","div",null,{"className":"grid min-h-dvh place-items-center px-6","children":["$","div",null,{"className":"text-center","children":[["$","$Le",null,{"className":"mx-auto size-10"}],["$","p",null,{"className":"mt-8 text-sm font-medium text-accent","children":"404"}],["$","h1",null,{"className":"mt-2 text-3xl font-semibold tracking-tight","children":"This level doesn't exist"}],["$","p",null,{"className":"mt-2 text-sm text-muted","children":"The page you're looking for was moved, deleted, or never spawned."}],["$","div",null,{"className":"mt-8 flex justify-center gap-2","children":[["$","$Lf",null,{"href":"/","className":"inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:brightness-110","children":"Back to home"}],["$","$Lf",null,{"href":"/discover","className":"inline-flex h-9 items-center rounded-lg border border-line px-4 text-sm font-medium hover:bg-card","children":"Discover games"}]]}]]}]}],[]]}]}]}]]}]]}],"p":"$@10","v":null,"s":"$11"},"c":"$Q12"},"h":{"r":["$","$1","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#09090B"}]]}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$19",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Upcoming · Krillion"}],["$","meta","1",{"name":"description","content":"Discover games, track your library and backlog, rate and review, and see your stats. Everything stays in your browser."}],["$","link","2",{"rel":"icon","href":"/austurspil/krillion/favicon.ico?favicon.117ezoe8m31dk.ico","sizes":"48x48","type":"image/x-icon"}],["$","$L23","3",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@24","v":null,"s":"$11"}},"a":"$@25","u":"$@26","b":"2zSpX_MBgcsSozHxY0tJI"}
+27:I[97367,["$2","$3","$4","$5"],"OutletBoundary"]
+1c:["$","script","script-0",{"src":"/austurspil/krillion/_next/static/chunks/033wvp6sq04zw.js","async":true}]
+1d:["$","$L27",null,{"children":["$","$19",null,{"name":"Next.MetadataOutlet","children":"$@28"}]}]
+11:300
+28:null
+26:true
+11:C
+25:0
+16:"$undefined"
+14:"$undefined"
+10:"$undefined"
+24:"$undefined"
+1e:"$undefined"

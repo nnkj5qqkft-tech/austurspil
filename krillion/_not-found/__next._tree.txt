@@ -1,0 +1,4 @@
+:HL["/austurspil/krillion/_next/static/chunks/3w90zt7o356t7.css","style"]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
+0:{"b":"2zSpX_MBgcsSozHxY0tJI","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
